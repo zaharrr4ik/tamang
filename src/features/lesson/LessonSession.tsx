@@ -424,7 +424,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             <button
               type="button"
               onClick={handleNext}
-              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-xl border-2 border-[#141D1C] px-4 font-app text-lg font-bold text-[#141D1C] transition-transform active:translate-y-[1px] ${
+              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
                 isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
               }`}
             >
@@ -436,10 +436,10 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 type="button"
                 onClick={handleClear}
                 disabled={selectedWords.length === 0}
-                className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
+                className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
                   selectedWords.length === 0
                     ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
-                    : 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
+                    : 'border-[#141D1C] bg-[#C8D3C5] text-[#141D1C]'
                 }`}
               >
                 Очистить
@@ -448,10 +448,10 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 type="button"
                 onClick={handleCheck}
                 disabled={selectedWords.length === 0}
-                className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
+                className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
                   selectedWords.length === 0
                     ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
-                    : 'border-[#141D1C] bg-app-accent text-app-accent-contrast'
+                    : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
                 }`}
               >
                 Проверить
