@@ -250,44 +250,48 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           </div>
         </div>
 
-        {/* Компактная статистика: время, ошибки и точность с первой попытки. */}
-        <div className="mx-4 grid grid-cols-3 gap-2.5">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="flex flex-col items-center rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-2.5"
-            >
-              <span className="font-app text-[11px] font-semibold uppercase text-[#141D1C]/65">
-                {stat.label}
-              </span>
-              <span className="mt-1 font-app text-base font-bold text-[#141D1C]">
-                {stat.value}
-              </span>
-            </div>
-          ))}
-        </div>
+        {/* Статистика и «Добыча» прижаты к нижней части экрана — под мостиком
+            с лягушкой остаётся больше воздуха. */}
+        <div className="mt-auto flex flex-col gap-3 px-4 pb-5">
+          {/* Компактная статистика: время, ошибки и точность с первой попытки. */}
+          <div className="grid grid-cols-3 gap-2.5">
+            {stats.map((stat) => (
+              <div
+                key={stat.label}
+                className="flex flex-col items-center rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-2.5"
+              >
+                <span className="font-app text-[11px] font-semibold uppercase text-[#141D1C]/65">
+                  {stat.label}
+                </span>
+                <span className="mt-1 font-app text-base font-bold text-[#141D1C]">
+                  {stat.value}
+                </span>
+              </div>
+            ))}
+          </div>
 
-        {/* «Добыча»: три слота награды за урок. */}
-        <div className="mx-4 mt-3 rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] p-4">
-          <h2 className="font-app text-base font-bold text-[#141D1C]">Добыча</h2>
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
-            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-              <img src={starYellowUrl} alt="" className="h-9 w-9 object-contain" />
-              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+25 XP</span>
-            </div>
-            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-              <img src={nodeCoinsUrl} alt="" className="h-9 w-9 object-contain" />
-              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+15</span>
-            </div>
-            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-              <img src={nodeLootUrl} alt="" className="h-9 w-9 object-contain" />
-              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">Сундук</span>
+          {/* «Добыча»: три слота награды за урок. */}
+          <div className="rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] p-4">
+            <h2 className="font-app text-base font-bold text-[#141D1C]">Добыча</h2>
+            <div className="mt-3 grid grid-cols-3 gap-2.5">
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+                <img src={starYellowUrl} alt="" className="h-9 w-9 object-contain" />
+                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+25 XP</span>
+              </div>
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+                <img src={nodeCoinsUrl} alt="" className="h-9 w-9 object-contain" />
+                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+15</span>
+              </div>
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+                <img src={nodeLootUrl} alt="" className="h-9 w-9 object-contain" />
+                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">Сундук</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Единственная победная кнопка внизу — назад на карту болота. */}
-        <div className="mt-auto px-4 pb-8 pt-4">
+        <div className="px-4 pb-8">
           <button
             type="button"
             onClick={handleExit}
