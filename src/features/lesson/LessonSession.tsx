@@ -73,9 +73,9 @@ function LessonProgressBar({
 
   return (
     <div className="absolute left-[72px] right-4 top-4 z-40 flex h-11 items-center">
-      <div className="relative h-3 w-full rounded-full border-2 border-[#141D1C] bg-[#141D1C]/70 p-[2px]">
+      <div className="relative h-6 w-full rounded-xl border-[3px] border-[#141D1C] bg-[#141D1C]/80 p-[3px]">
         <div
-          className="relative grid h-full gap-1"
+          className="relative grid h-full gap-1.5"
           style={{
             gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
           }}
@@ -84,14 +84,14 @@ function LessonProgressBar({
             <span
               key={index}
               aria-hidden="true"
-              className={`rounded-full ${TASK_SEGMENT_TONE[taskStatus]}`}
+              className={`rounded-md ${TASK_SEGMENT_TONE[taskStatus]}`}
             />
           ))}
 
           {/* Белый ползунок: ширина ровно 1/N трека, сдвиг — на ширину собственного шага. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[#FFFDF7] shadow-[0_0_8px_rgba(255,253,247,0.85)] ring-1 ring-white transition-transform duration-300 ease-out"
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-md bg-[#FFFDF7] shadow-[0_0_8px_rgba(255,253,247,0.85)] ring-1 ring-white transition-transform duration-300 ease-out"
             style={{
               width: `${100 / total}%`,
               transform: `translateX(${currentTaskIndex * 100}%)`,
