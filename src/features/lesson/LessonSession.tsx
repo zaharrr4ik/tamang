@@ -250,6 +250,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     .trim()
     .split(/\s+/)
     .map((w) => w.toLowerCase().replace(/[.,!?;:]+$/g, ''));
+  // Исходные слова эталонного перевода с регистром и знаками препинания —
+  // по ним подгоняется ширина плашек-заглушек под размер пропущенных слов.
+  const rawExpectedWords = task.translation.trim().split(/\s+/);
   const missingWordCount = isWrong ? Math.max(0, expectedWords.length - selectedWords.length) : 0;
 
   return (
@@ -368,16 +371,20 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           })}
 
           {/* Пропущенные слова: пунктирные коралловые слоты с «?» на линиях
-              ответа — видно, сколько слов не хватило до эталонного перевода. */}
-          {Array.from({ length: missingWordCount }).map((_, missingIndex) => (
-            <span
-              key={`missing-${missingIndex}`}
-              aria-hidden="true"
-              className="relative top-[3px] z-10 flex min-h-[38px] min-w-[54px] select-none items-center justify-center rounded-xl border-2 border-dashed border-[#8C2D27] bg-[#F29E93]/45 px-3 py-1 font-app text-sm font-bold leading-none text-[#8C2D27]"
-            >
-              ?
-            </span>
-          ))}
+              ответа — ширина плашки подгоняется под невставленное слово эталона. */}
+          {Array.from({ length: missingWordCount }).map((_, missingIndex) => {
+            const targetWord = rawExpectedWords[selectedWords.length + missingIndex] ?? '';
+            return (
+              <span
+                key={`missing-${missingIndex}`}
+                aria-hidden="true"
+                className="relative top-[3px] z-10 flex min-h-[38px] select-none items-center justify-center rounded-xl border-2 border-dashed border-[#8C2D27] bg-[#F29E93]/45 px-4 py-1 font-app text-sm font-bold leading-none text-[#8C2D27]"
+              >
+                <span className="invisible font-normal">{targetWord}</span>
+                <span className="absolute inset-0 flex items-center justify-center">?</span>
+              </span>
+            );
+          })}
         </div>
 
         {/* Слой 2: банк слов — по центру между полем ответа и нижней панелью.
@@ -414,25 +421,25 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв */}
         <div className="flex flex-col gap-4 px-4">
           {isAnswerLocked ? (
-            <PixelButton tone={isWrong ? 'yellow' : 'green'} onClick={handleNext} className="w-full">
-              <span className="flex items-center justify-center gap-1.5">
-                Дальше
-                <span
-                  aria-hidden="true"
-                  className="h-0 w-0 shrink-0 border-y-[5px] border-l-[7px] border-y-transparent border-l-current"
-                />
-              </span>
-            </PixelButton>
+            <button
+              type="button"
+              onClick={handleNext}
+              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-xl border-2 border-[#141D1C] px-4 font-app text-lg font-bold text-[#141D1C] transition-transform active:translate-y-[1px] ${
+                isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
+              }`}
+            >
+              Дальше
+            </button>
           ) : (
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleClear}
                 disabled={selectedWords.length === 0}
-                className={`pixel-btn flex min-h-[52px] flex-1 select-none items-center justify-center rounded-md px-2 font-app text-sm font-bold ${
+                className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
                   selectedWords.length === 0
-                    ? 'border-2 border-[#6E7D78] bg-[#D6D2C4] text-[#57635F] shadow-[0_3px_0_#6E7D78]'
-                    : 'bg-app-card text-app-text'
+                    ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+                    : 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
                 }`}
               >
                 Очистить
@@ -441,10 +448,10 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 type="button"
                 onClick={handleCheck}
                 disabled={selectedWords.length === 0}
-                className={`pixel-btn flex min-h-[52px] flex-[2] select-none items-center justify-center rounded-md px-2 font-app text-base font-bold ${
+                className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
                   selectedWords.length === 0
-                    ? 'border-2 border-[#6E7D78] bg-[#D6D2C4] text-[#57635F] shadow-[0_3px_0_#6E7D78]'
-                    : 'bg-app-accent text-app-accent-contrast'
+                    ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+                    : 'border-[#141D1C] bg-app-accent text-app-accent-contrast'
                 }`}
               >
                 Проверить
