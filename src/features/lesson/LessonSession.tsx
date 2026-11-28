@@ -243,6 +243,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     .filter((word): word is WordToken => word !== undefined);
   const isAnswerLocked = status === 'correct' || status === 'wrong';
   const isWrong = status === 'wrong';
+  const isCorrect = status === 'correct';
   // Эталонный перевод по словам: без регистра и конечных знаков препинания,
   // чтобы сравнивать его с выбранными словами по позициям.
   const expectedWords = task.translation
@@ -294,6 +295,13 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
               {task.petPhrase}
             </p>
+            {isCorrect && (
+              <div className="mt-2 flex items-center gap-1.5 border-t-2 border-[#141D1C]/15 pt-2">
+                <span className="inline-flex items-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-2 py-0.5 font-display text-[11px] leading-none text-[#141D1C]">
+                  ✓ Верно!
+                </span>
+              </div>
+            )}
             {isWrong && (
               <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
                 <p className="font-app text-xs font-medium text-[#141D1C]/70">
@@ -340,9 +348,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               ложился ровно на пунктирную линию ответа. Смещение через top,
               а не transform, чтобы не конфликтовать с FLIP-анимацией перелёта. */}
           {selectedWords.map((word, index) => {
-            const isWordWrong =
-              isWrong &&
-              word.text.trim().toLowerCase().replace(/[.,!?;:]+$/g, '') !== expectedWords[index];
+            const isWordMatched =
+              isAnswerLocked &&
+              word.text.trim().toLowerCase().replace(/[.,!?;:]+$/g, '') === expectedWords[index];
 
             return (
               <button
@@ -353,9 +361,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 onClick={() => handleRemoveWord(index)}
                 aria-label={`Убрать слово «${word.text}»`}
                 className={`relative top-[3px] z-10 flex min-h-[38px] select-none items-center rounded-xl border-2 px-4 py-1 font-app text-sm leading-none ${
-                  isWordWrong
-                    ? 'border-[#5C1916] bg-[#E05A47] text-[#FFFDF7]'
-                    : 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
+                  !isAnswerLocked
+                    ? 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
+                    : isWordMatched || isCorrect
+                      ? 'border-[#141D1C] bg-[#B4E391] text-[#141D1C] shadow-[0_2px_0_#3F6B38]'
+                      : 'border-[#141D1C] bg-[#F29E93] text-[#141D1C] shadow-[0_2px_0_#8C2D27]'
                 }`}
               >
                 {word.text}
