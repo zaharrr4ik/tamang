@@ -261,9 +261,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
       {/* Верхняя сцена: лягушка и облачко в одном flex-ряду, поэтому облачко
           всегда стоит справа от лягушки строго на уровне её рта.
-          pt-… прижимает лапки лягушки к настилу мостика (мосток в фоне занимает
-          ~27–32% высоты экрана), pb-… опускает рабочую зону под иллюстрацию. */}
-      <div className="relative z-20 -ml-2 flex items-center gap-0 pl-0 pr-4 pb-[9vh] pt-[calc(30.5vh_-_6rem)]">
+          Высота сцены жёстко зафиксирована (h-[30.5vh], shrink-0), поэтому
+          граница с нижней рабочей зоной не сдвигается, а облачко при появлении
+          правильного перевода растёт вверх (self-end) в свободную зону под шкалой
+          прогресса. pt-14 прижимает лапки лягушки к настилу мостика. */}
+      <div className="relative z-20 h-[30.5vh] shrink-0 items-end pb-1 pt-14 -ml-2 flex gap-0 pl-0 pr-4">
         {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку */}
         <div
           aria-hidden="true"
@@ -281,12 +283,12 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             Внешняя обёртка задаёт максимальную ширину (до правого края экрана),
             внутренний блок сам подстраивается под текст (w-fit) и переносит
             длинные фразы на несколько строк (max-w-full). */}
-        <div className="relative -ml-3 min-w-0 flex-1">
+        <div className="relative -ml-3 min-w-0 flex-1 self-end mb-2">
           <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
             {/* Хвостик облачка в тон фона и рамки — указывает на рот лягушки */}
             <span
               aria-hidden="true"
-              className="absolute -left-[9px] top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
+              className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
             />
             <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
               {task.petPhrase}
