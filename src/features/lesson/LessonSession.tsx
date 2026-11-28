@@ -1,10 +1,11 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
-import { PixelButton } from '@/components/ui/PixelButton';
-import { PET_CONFIG } from '@/data/petConfig';
 import lessBgUrl from '@/assets/icons/less.png';
-import { useLessonStore, usePetStore, useSettingsStore, useUiStore } from '@/store';
+import nodeCoinsUrl from '@/assets/icons/node-coins.png';
+import nodeLootUrl from '@/assets/icons/node-loot.png';
+import starYellowUrl from '@/assets/icons/star-yellow.png';
+import { useLessonStore, useSettingsStore } from '@/store';
 import type { Lesson, LessonTaskStatus, WordToken } from '@/types';
 import { useWordChipFlip } from './useWordChipFlip';
 
@@ -29,13 +30,15 @@ function LessonStage({ children }: { children: ReactNode }) {
  * Кнопка выхода из урока: скруглённая «Назад» с болотно-зелёным фоном
  * (как у кнопки на карте болота) и крем-брюле-стрелкой возврата.
  */
-function LessonExitButton({ onClick }: { onClick: () => void }) {
+function LessonExitButton({ onClick, hidden = false }: { onClick: () => void; hidden?: boolean }) {
   return (
     <button
       type="button"
       aria-label="Выйти из урока"
       onClick={onClick}
-      className="absolute left-4 top-4 z-50 flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-xl border-[3px] border-[#141D1C] bg-[#3f6b38] text-[#EFE1C6] active:translate-y-[1px]"
+      className={`absolute left-4 top-4 z-50 flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-xl border-[3px] border-[#141D1C] bg-[#3f6b38] text-[#EFE1C6] transition-opacity duration-300 active:translate-y-[1px] ${
+        hidden ? 'pointer-events-none opacity-0' : ''
+      }`}
     >
       <span aria-hidden="true" className="pb-1 font-display text-2xl leading-none">
         ‹
@@ -61,10 +64,12 @@ function LessonProgressBar({
   taskStatuses,
   currentTaskIndex,
   animationsEnabled,
+  isCompleted = false,
 }: {
   taskStatuses: LessonTaskStatus[];
   currentTaskIndex: number;
   animationsEnabled: boolean;
+  isCompleted?: boolean;
 }) {
   const total = taskStatuses.length;
   if (total === 0) {
@@ -72,8 +77,16 @@ function LessonProgressBar({
   }
 
   return (
-    <div className="absolute left-[72px] right-4 top-4 z-40 flex h-11 items-center">
-      <div className="relative h-6 w-full rounded-xl border-[3px] border-[#141D1C] bg-[#141D1C]/80 p-[3px]">
+    <div
+      className={`absolute right-4 top-4 z-40 flex h-11 items-center transition-[left,right,box-shadow] duration-500 ease-out ${
+        isCompleted ? 'left-4' : 'left-[72px]'
+      }`}
+    >
+      <div
+        className={`relative h-6 w-full rounded-xl border-[3px] border-[#141D1C] bg-[#141D1C]/80 p-[3px] ${
+          isCompleted ? 'shadow-[0_0_16px_rgba(126,217,87,0.85)]' : ''
+        }`}
+      >
         <div
           className="relative grid h-full gap-1.5"
           style={{
@@ -84,20 +97,25 @@ function LessonProgressBar({
             <span
               key={index}
               aria-hidden="true"
-              className={`rounded-md ${TASK_SEGMENT_TONE[taskStatus]}`}
+              className={`rounded-md ${
+                TASK_SEGMENT_TONE[isCompleted ? 'correct' : taskStatus]
+              }`}
             />
           ))}
 
-          {/* Белый ползунок: ширина ровно 1/N трека, сдвиг — на ширину собственного шага. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 rounded-md bg-[#FFFDF7] shadow-[0_0_8px_rgba(255,253,247,0.85)] ring-1 ring-white transition-transform duration-300 ease-out"
-            style={{
-              width: `${100 / total}%`,
-              transform: `translateX(${currentTaskIndex * 100}%)`,
-              transition: animationsEnabled ? undefined : 'none',
-            }}
-          />
+          {/* Белый ползунок: ширина ровно 1/N трека, сдвиг — на ширину собственного шага.
+              На экране завершения шкала полностью зелёная, поэтому ползунок скрыт. */}
+          {!isCompleted && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 rounded-md bg-[#FFFDF7] shadow-[0_0_8px_rgba(255,253,247,0.85)] ring-1 ring-white transition-transform duration-300 ease-out"
+              style={{
+                width: `${100 / total}%`,
+                transform: `translateX(${currentTaskIndex * 100}%)`,
+                transition: animationsEnabled ? undefined : 'none',
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -119,10 +137,9 @@ const ANSWER_LINE_PATTERN =
  * Аудио и голосовой ввод пока недоступны (сервисы-заглушки), кнопки с пометкой «скоро».
  */
 export function LessonSession({ lesson }: { lesson: Lesson }) {
-  const lessons = useLessonStore((state) => state.lessons);
-  const completedLessonIds = useLessonStore((state) => state.completedLessonIds);
   const selectedWordIds = useLessonStore((state) => state.selectedWordIds);
   const status = useLessonStore((state) => state.status);
+  const attempts = useLessonStore((state) => state.attempts);
   const currentTaskIndex = useLessonStore((state) => state.currentTaskIndex);
   const taskStatuses = useLessonStore((state) => state.taskStatuses);
   const selectWord = useLessonStore((state) => state.selectWord);
@@ -130,12 +147,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   const clearAnswer = useLessonStore((state) => state.clearAnswer);
   const checkAnswer = useLessonStore((state) => state.checkAnswer);
   const nextTask = useLessonStore((state) => state.nextTask);
-  const nextLesson = useLessonStore((state) => state.nextLesson);
   const exitLesson = useLessonStore((state) => state.exitLesson);
 
-  const totalXp = usePetStore((state) => state.totalXp);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
-  const backToMenu = useUiStore((state) => state.backToMenu);
 
   const { playSound, vibrate } = useUiFeedback();
 
@@ -170,66 +184,117 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     nextTask();
   };
 
-  const handleNextLesson = (): void => {
-    playSound('tap');
-    nextLesson();
-  };
-
   const handleExit = (): void => {
     playSound('tap');
     exitLesson();
   };
 
-  const handleExitToMenu = (): void => {
-    playSound('tap');
-    exitLesson();
-    backToMenu();
-  };
+  // Победная обратная связь ровно один раз — в момент перехода в 'completed'.
+  const previousStatusRef = useRef(status);
+  useEffect(() => {
+    if (status === 'completed' && previousStatusRef.current !== 'completed') {
+      vibrate('success');
+      playSound('correct');
+    }
+    previousStatusRef.current = status;
+  }, [status, playSound, vibrate]);
 
-  // Сессия урока завершена: все задания решены. Отличаем «урок пройден»
-  // от «пройдены все уроки» по списку завершённых уроков.
+  // Сессия урока завершена: все задания решены. Светлый полноэкранный итог
+  // с лягушкой на мостике, лёгкой статистикой, «Добычей» и одной кнопкой «Дальше».
   if (status === 'completed') {
-    const allLessonsCompleted = lessons.every((item) => completedLessonIds.includes(item.id));
+    const taskCount = lesson.tasks.length;
+    const errorCount = Math.max(0, attempts - taskCount);
+    const accuracy =
+      taskCount > 0 ? Math.round((taskCount / Math.max(attempts, taskCount)) * 100) : 100;
+    const estimatedMinutes = Math.max(1, Math.round(taskCount * 0.4));
+    const stats = [
+      { label: 'Время', value: `~${estimatedMinutes} мин` },
+      { label: 'Ошибки', value: String(errorCount) },
+      { label: 'Точность', value: `${accuracy}%` },
+    ];
 
     return (
       <LessonStage>
-        <LessonExitButton onClick={handleExit} />
+        <LessonExitButton onClick={handleExit} hidden />
         <LessonProgressBar
           taskStatuses={taskStatuses}
           currentTaskIndex={currentTaskIndex}
           animationsEnabled={animationsEnabled}
+          isCompleted
         />
-        <div className="my-auto px-4 py-6">
-          <div className="pixel-frame bg-app-card p-5 text-center">
-            <p className="text-5xl leading-none" role="img" aria-label="Радостный питомец">
-              {PET_CONFIG.expressions.happy}
-            </p>
-            <h2 className="mt-3 font-display text-xs leading-relaxed text-app-text">
-              {allLessonsCompleted ? 'Все уроки пройдены!' : 'Урок пройден!'}
-            </h2>
-            <p className="mt-2 font-app text-sm leading-snug text-app-hint">
-              {allLessonsCompleted
-                ? `Ты прошёл ${lessons.length} из ${lessons.length} уроков. Питомец гордится тобой.`
-                : `Тема «${lesson.title}» закрыта. Ошибки исправлены, питомец доволен.`}
-            </p>
-            <p className="pixel-chip mt-3 inline-block bg-app-yellow px-2.5 py-1.5 font-display text-[12px] leading-none text-app-ink">
-              Всего XP: {totalXp}
-            </p>
-            <div className="mt-4 flex flex-col gap-2.5">
-              {allLessonsCompleted ? (
-                <PixelButton tone="green" onClick={handleExit} className="w-full">
-                  Вернуться к урокам
-                </PixelButton>
-              ) : (
-                <PixelButton tone="green" onClick={handleNextLesson} className="w-full">
-                  Следующий урок
-                </PixelButton>
-              )}
-              <PixelButton tone="cream" onClick={handleExitToMenu} className="w-full">
-                В меню
-              </PixelButton>
+
+        {/* Верхняя сцена: лягушка на мостике и облачко-крем-брюле с итогом. */}
+        <div className="relative z-20 -ml-2 flex h-[39.5vh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9vh]">
+          <div
+            aria-hidden="true"
+            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
+          >
+            <div className="-scale-x-100">
+              <div
+                className="sprite-frame pixelated"
+                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 6)}
+              />
             </div>
           </div>
+
+          <div className="relative -ml-3 min-w-0 flex-1 self-end">
+            <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
+              <span
+                aria-hidden="true"
+                className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
+              />
+              <p className="min-w-0 font-app text-xl font-bold leading-snug">
+                Отлично! Урок пройден!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Компактная статистика: время, ошибки и точность с первой попытки. */}
+        <div className="mx-4 grid grid-cols-3 gap-2.5">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="flex flex-col items-center rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-2.5"
+            >
+              <span className="font-app text-[11px] font-semibold uppercase text-[#141D1C]/65">
+                {stat.label}
+              </span>
+              <span className="mt-1 font-app text-base font-bold text-[#141D1C]">
+                {stat.value}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* «Добыча»: три слота награды за урок. */}
+        <div className="mx-4 mt-3 rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] p-4">
+          <h2 className="font-app text-base font-bold text-[#141D1C]">Добыча</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+              <img src={starYellowUrl} alt="" className="h-9 w-9 object-contain" />
+              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+25 XP</span>
+            </div>
+            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+              <img src={nodeCoinsUrl} alt="" className="h-9 w-9 object-contain" />
+              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+15</span>
+            </div>
+            <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
+              <img src={nodeLootUrl} alt="" className="h-9 w-9 object-contain" />
+              <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">Сундук</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Единственная победная кнопка внизу — назад на карту болота. */}
+        <div className="mt-auto px-4 pb-8 pt-4">
+          <button
+            type="button"
+            onClick={handleExit}
+            className="flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] bg-[#B4E391] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px]"
+          >
+            Дальше
+          </button>
         </div>
       </LessonStage>
     );
