@@ -252,7 +252,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
         {/* Статистика и «Добыча» прижаты к нижней части экрана — под мостиком
             с лягушкой остаётся больше воздуха. */}
-        <div className="mt-auto flex flex-col gap-3 px-4 pb-5">
+        <div className="my-auto flex flex-col gap-3 px-4">
           {/* Компактная статистика: время, ошибки и точность с первой попытки. */}
           <div className="grid grid-cols-3 gap-2.5">
             {stats.map((stat) => (
