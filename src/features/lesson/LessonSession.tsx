@@ -250,6 +250,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     .trim()
     .split(/\s+/)
     .map((w) => w.toLowerCase().replace(/[.,!?;:]+$/g, ''));
+  const missingWordCount = isWrong ? Math.max(0, expectedWords.length - selectedWords.length) : 0;
 
   return (
     <LessonStage>
@@ -295,13 +296,6 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
               {task.petPhrase}
             </p>
-            {isCorrect && (
-              <div className="mt-2 flex items-center gap-1.5 border-t-2 border-[#141D1C]/15 pt-2">
-                <span className="inline-flex items-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-2 py-0.5 font-display text-[11px] leading-none text-[#141D1C]">
-                  ✓ Верно!
-                </span>
-              </div>
-            )}
             {isWrong && (
               <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
                 <p className="font-app text-xs font-medium text-[#141D1C]/70">
@@ -372,6 +366,18 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               </button>
             );
           })}
+
+          {/* Пропущенные слова: пунктирные коралловые слоты с «?» на линиях
+              ответа — видно, сколько слов не хватило до эталонного перевода. */}
+          {Array.from({ length: missingWordCount }).map((_, missingIndex) => (
+            <span
+              key={`missing-${missingIndex}`}
+              aria-hidden="true"
+              className="relative top-[3px] z-10 flex min-h-[38px] min-w-[54px] select-none items-center justify-center rounded-xl border-2 border-dashed border-[#8C2D27] bg-[#F29E93]/45 px-3 py-1 font-app text-sm font-bold leading-none text-[#8C2D27]"
+            >
+              ?
+            </span>
+          ))}
         </div>
 
         {/* Слой 2: банк слов — по центру между полем ответа и нижней панелью.
@@ -408,7 +414,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв */}
         <div className="flex flex-col gap-4 px-4">
           {isAnswerLocked ? (
-            <PixelButton tone="green" onClick={handleNext} className="w-full">
+            <PixelButton tone={isWrong ? 'yellow' : 'green'} onClick={handleNext} className="w-full">
               <span className="flex items-center justify-center gap-1.5">
                 Дальше
                 <span
