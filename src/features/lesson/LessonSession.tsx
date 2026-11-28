@@ -46,7 +46,7 @@ function LessonExitButton({ onClick }: { onClick: () => void }) {
 
 /** Цвета сегментов шкалы прогресса по статусу задания. */
 const TASK_SEGMENT_TONE: Record<LessonTaskStatus, string> = {
-  pending: 'bg-[#263533]/60',
+  pending: 'bg-[#3B504C]',
   correct: 'bg-[#7ED957]',
   wrong: 'bg-[#E05A47]',
 };
