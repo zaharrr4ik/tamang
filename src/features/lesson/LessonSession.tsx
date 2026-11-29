@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import chestUrl from '@/assets/icons/chest.png';
+import coinUrl from '@/assets/icons/coin.png';
 import lessBgUrl from '@/assets/icons/less.png';
-import nodeCoinsUrl from '@/assets/icons/node-coins.png';
-import nodeLootUrl from '@/assets/icons/node-loot.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
 import type { Lesson, LessonTaskStatus, WordToken } from '@/types';
@@ -78,15 +78,11 @@ function LessonProgressBar({
 
   return (
     <div
-      className={`absolute right-4 top-4 z-40 flex h-11 items-center transition-[left,right,box-shadow] duration-500 ease-out ${
+      className={`absolute right-4 top-4 z-40 flex h-11 items-center transition-[left,right] duration-500 ease-out ${
         isCompleted ? 'left-4' : 'left-[72px]'
       }`}
     >
-      <div
-        className={`relative h-6 w-full rounded-xl border-[3px] border-[#141D1C] bg-[#141D1C]/80 p-[3px] ${
-          isCompleted ? 'shadow-[0_0_16px_rgba(126,217,87,0.85)]' : ''
-        }`}
-      >
+      <div className="relative h-6 w-full rounded-xl border-[3px] border-[#141D1C] bg-[#141D1C]/80 p-[3px]">
         <div
           className="relative grid h-full gap-1.5"
           style={{
@@ -279,11 +275,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+25 XP</span>
               </div>
               <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-                <img src={nodeCoinsUrl} alt="" className="h-9 w-9 object-contain" />
+                <img src={coinUrl} alt="" className="h-9 w-9 object-contain" />
                 <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+15</span>
               </div>
               <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-                <img src={nodeLootUrl} alt="" className="h-9 w-9 object-contain" />
+                <img src={chestUrl} alt="" className="h-9 w-9 object-contain" />
                 <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">Сундук</span>
               </div>
             </div>

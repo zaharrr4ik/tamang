@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import startFrog from '@/assets/start-frog.png';
+import { preloadGameAssets } from '@/lib/preloadAssets';
 import { useSettingsStore, useUiStore } from '@/store';
 import { useUiFeedback } from './hooks/useUiFeedback';
 
@@ -11,6 +13,12 @@ export function StartScreen() {
   const start = useUiStore((state) => state.start);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   const { playSound, vibrate } = useUiFeedback();
+
+  // Пока игрок смотрит на стартовый экран, в фоне качаются и декодируются
+  // все текстуры игры — карта болота и урок открываются без задержки.
+  useEffect(() => {
+    preloadGameAssets();
+  }, []);
 
   const handleStart = (): void => {
     playSound('tap');
