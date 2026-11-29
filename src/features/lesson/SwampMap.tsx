@@ -125,12 +125,12 @@ function LessonPreviewPopover({
         type="button"
         aria-label="Закрыть превью"
         onClick={onClose}
-        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-xs font-black leading-none active:translate-y-[1px]"
+        className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-lg font-black leading-none active:translate-y-[1px]"
       >
         ✕
       </button>
 
-      <div className="pr-7">
+      <div className="pr-11">
         <p className="text-[11px] font-semibold uppercase text-[#141D1C]/60">{eyebrow}</p>
         <h3 className="font-app text-base font-bold leading-snug text-[#141D1C]">{lesson.title}</h3>
       </div>
@@ -411,12 +411,12 @@ export function SwampMap() {
                             >
                               {/* Бейдж результата вместо звёзд: ✓ пройдено / ✕ провалено. */}
                               {bonusLessonStatus[bonus.id] === 'passed' && (
-                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-sm font-black leading-none text-[#3F6B38]">
+                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-lg font-black leading-none text-[#3F6B38]">
                                   ✓
                                 </span>
                               )}
                               {bonusLessonStatus[bonus.id] === 'failed' && (
-                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-sm font-black leading-none text-[#8C2D27]">
+                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-lg font-black leading-none text-[#8C2D27]">
                                   ✕
                                 </span>
                               )}
