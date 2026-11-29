@@ -1,5 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import bookUrl from '@/assets/icons/book.png';
+import chestUrl from '@/assets/icons/chest.png';
+import coinUrl from '@/assets/icons/coin.png';
 import keyUrl from '@/assets/icons/key.png';
 import lilyActiveUrl from '@/assets/icons/lily-active.png';
 import lilyDefaultUrl from '@/assets/icons/lily-default.png';
@@ -12,6 +15,7 @@ import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import swampBgUrl from '@/assets/icons/swamp-bg.jpg';
 import { useLessonStore, usePetStore, useUiStore } from '@/store';
+import type { BonusLessonStatus, Lesson, LessonStars } from '@/types';
 
 /** Три звезды над пройденным узлом: заполненные жёлтые и пустые серые. */
 function StarRow({ filled }: { filled: number }) {
@@ -28,6 +32,157 @@ function StarRow({ filled }: { filled: number }) {
           className="h-5 w-5 shrink-0 object-contain"
         />
       ))}
+    </div>
+  );
+}
+
+/** Куда прибить мини-окошко по горизонтали внутри контейнера w-72. */
+type NodeAnchorX = 'left' | 'center' | 'right';
+
+/** Выбранный узел карты: данные урока и привязка окошка к кувшинке. */
+interface SelectedNode {
+  lesson: Lesson;
+  anchorX: NodeAnchorX;
+  /** Бонусная кувшинка ещё не открыта, пока не пройдена развилка. */
+  isPathLocked: boolean;
+}
+
+/** Горизонтальное выравнивание окошка: к левому краю, по центру или к правому. */
+const NODE_ANCHOR_CLASS: Record<NodeAnchorX, string> = {
+  left: 'left-0',
+  center: 'left-1/2 -translate-x-1/2',
+  right: 'right-0',
+};
+
+/** Плашка награды в мини-окошке — в стиле карточек «Добыча» из LessonSession. */
+function PreviewReward({
+  icon,
+  value,
+  iconClassName = 'h-5 w-5',
+}: {
+  icon: string;
+  value: string;
+  iconClassName?: string;
+}) {
+  return (
+    <span className="flex items-center gap-1 rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-bold leading-none">
+      <img src={icon} alt="" className={`object-contain ${iconClassName}`} />
+      {value}
+    </span>
+  );
+}
+
+/**
+ * Мини-окошко-превью урока в стиле карточек LessonSession.
+ * Рендерится внутри строки кувшинки (relative z-30) и прибито к её границам,
+ * поэтому не обрезается по краям контейнера w-72 и экрана.
+ */
+function LessonPreviewPopover({
+  node,
+  isBottomRow,
+  stars,
+  bonusStatus,
+  isUnlocked,
+  keys,
+  onClose,
+  onStart,
+}: {
+  node: SelectedNode;
+  isBottomRow: boolean;
+  stars: LessonStars | undefined;
+  bonusStatus: BonusLessonStatus | undefined;
+  isUnlocked: boolean;
+  keys: number;
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  const { lesson, anchorX, isPathLocked } = node;
+  const kind = lesson.kind ?? 'main';
+  const isBonus = kind === 'coins' || kind === 'loot';
+  const keyCost = lesson.keyCost ?? 0;
+  const needsUnlock = isBonus && !isUnlocked;
+  const isRewardReceived = bonusStatus === 'passed';
+  // Цена за вход — только у бонусного урока, который ещё не разблокирован.
+  const showPrice = keyCost > 0 && !isUnlocked;
+  const isStartBlockedByPath = isBonus && isPathLocked;
+  const isStartBlockedByKeys = needsUnlock && keys < keyCost;
+  const isStartDisabled = isStartBlockedByPath || isStartBlockedByKeys;
+
+  const eyebrow =
+    kind === 'coins' ? 'Бонус · Монеты' : kind === 'loot' ? 'Бонус · Сундук' : 'Урок';
+
+  return (
+    <div
+      role="dialog"
+      aria-label={`${lesson.title}: превью урока`}
+      className={`absolute z-30 w-64 max-w-[calc(100vw-2rem)] ${
+        NODE_ANCHOR_CLASS[anchorX]
+      } ${
+        isBottomRow ? 'bottom-full mb-2' : 'top-full mt-2'
+      } rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] p-3.5 text-[#141D1C] shadow-[0_6px_0_rgba(20,29,28,0.45)]`}
+    >
+      <button
+        type="button"
+        aria-label="Закрыть превью"
+        onClick={onClose}
+        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-xs font-black leading-none active:translate-y-[1px]"
+      >
+        ✕
+      </button>
+
+      <div className="pr-7">
+        <p className="text-[11px] font-semibold uppercase text-[#141D1C]/60">{eyebrow}</p>
+        <h3 className="font-app text-base font-bold leading-snug text-[#141D1C]">{lesson.title}</h3>
+      </div>
+
+      {/* Награды: за 3 звезды у основного урока либо фиксированные у бонусных. */}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {kind === 'main' ? (
+          stars === 3 ? (
+            <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-semibold leading-none text-[#141D1C]/70">
+              Все награды собраны
+            </span>
+          ) : (
+            <>
+              <PreviewReward icon={bookUrl} value="+15 XP" />
+              <PreviewReward icon={coinUrl} value="+3" />
+              <PreviewReward icon={keyUrl} value="+2" iconClassName="pixelated h-5 w-7" />
+            </>
+          )
+        ) : isRewardReceived ? (
+          <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-semibold leading-none text-[#141D1C]/70">
+            Награда получена
+          </span>
+        ) : kind === 'coins' ? (
+          <PreviewReward icon={coinUrl} value="+5 монет" />
+        ) : (
+          <PreviewReward icon={chestUrl} value="+30 XP" />
+        )}
+      </div>
+
+      {showPrice && (
+        <div className="mt-2 flex items-center gap-1.5 rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-bold leading-none">
+          <span>Вход:</span>
+          <img src={keyUrl} alt="" className="pixelated h-5 w-7 object-contain" />
+          <span>{keyCost}</span>
+          <span className="ml-auto text-[11px] font-medium text-[#141D1C]/60">
+            у тебя: {keys}
+          </span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        disabled={isStartDisabled}
+        onClick={isStartDisabled ? undefined : onStart}
+        className={`mt-2.5 w-full rounded-xl border-2 py-2.5 font-app text-base font-bold transition-transform ${
+          isStartDisabled
+            ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+            : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C] active:translate-y-[1px]'
+        }`}
+      >
+        {isStartBlockedByPath ? 'Пройди развилку' : isStartBlockedByKeys ? 'Мало ключей' : 'Начать'}
+      </button>
     </div>
   );
 }
@@ -54,6 +209,15 @@ function getNodeOffsetClass(index: number): string {
   return x === 104 ? '-translate-x-10' : 'translate-x-10';
 }
 
+/** Привязка окошка к строке: слева / по центру / справа — по X-координате узла. */
+function getNodeAnchorX(index: number): NodeAnchorX {
+  const x = getNodeX(index);
+  if (x === 144) {
+    return 'center';
+  }
+  return x === 104 ? 'left' : 'right';
+}
+
 /** Карта болота: змейка узлов по прогрессу + боковые награды у 3-го урока. */
 export function SwampMap() {
   const lessons = useLessonStore((state) => state.lessons);
@@ -65,7 +229,8 @@ export function SwampMap() {
   const bonusLessonStatus = useLessonStore((state) => state.bonusLessonStatus);
   const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
   const keys = usePetStore((state) => state.keys);
-  const [bonusHint, setBonusHint] = useState<{ lessonId: string; text: string } | null>(null);
+  // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
+  const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
 
   // Первый непройденный урок — текущий. Если все уроки пройдены, findIndex вернёт -1,
   // и activeIndex становится lessons.length: активного узла нет, все узлы пройдены.
@@ -107,6 +272,28 @@ export function SwampMap() {
     activeNodeRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
   }, []);
 
+  /** Запуск урока из мини-окошка: при необходимости сначала докупаем бонусную кувшинку. */
+  const handleStartSelected = (): void => {
+    if (!selectedNode) {
+      return;
+    }
+    const { lesson, isPathLocked } = selectedNode;
+    const kind = lesson.kind ?? 'main';
+    const keyCost = lesson.keyCost ?? 0;
+    const needsUnlock = kind !== 'main' && !unlockedBonusIds.includes(lesson.id);
+
+    if (isPathLocked) {
+      return;
+    }
+    if (needsUnlock) {
+      if (keys < keyCost || !unlockBonusLesson(lesson.id, keyCost)) {
+        return;
+      }
+    }
+    setSelectedNode(null);
+    startLesson(lesson.id);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
@@ -116,6 +303,16 @@ export function SwampMap() {
         className="relative min-h-full w-full bg-cover bg-center bg-repeat-y pb-10"
         style={{ backgroundImage: `url(${swampBgUrl})` }}
       >
+        {/* Прозрачный оверлей на весь экран: клик по фону закрывает мини-окошко.
+            Выбранная строка и окошко лежат выше (z-30). */}
+        {selectedNode !== null && (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-20"
+            onClick={() => setSelectedNode(null)}
+          />
+        )}
+
         {/* Шапка: назад + название главы в пиксельной рамке */}
         <header className="sticky top-0 z-20 flex items-center gap-2 px-3 pb-2 pt-3">
           <button
@@ -172,39 +369,24 @@ export function SwampMap() {
                 const attachedBonuses = bonusLessons.filter(
                   (bonus) => bonus.anchorLessonId === lesson.id,
                 );
+                // Мини-окошко открыто для этого урока или одной из его бонусных кувшинок.
+                const isSelectedHere =
+                  selectedNode !== null &&
+                  (selectedNode.lesson.id === lesson.id ||
+                    attachedBonuses.some((bonus) => bonus.id === selectedNode.lesson.id));
 
                 return (
                   <Fragment key={lesson.id}>
-                    <div className="relative z-10 flex h-20 w-full items-center justify-center">
+                    <div
+                      className={`relative flex h-20 w-full items-center justify-center ${
+                        isSelectedHere ? 'z-30' : 'z-10'
+                      }`}
+                    >
                       {/* Боковые бонусные кувшинки, привязанные к этому уроку:
                           монеты — слева, лут — справа. */}
                       {attachedBonuses.map((bonus) => {
                         const isCoins = bonus.kind === 'coins';
                         const isBranchCleared = completedLessonIds.includes(lesson.id);
-                        const isUnlocked = unlockedBonusIds.includes(bonus.id);
-                        const keyCost = bonus.keyCost ?? 0;
-
-                        const handleBonusClick = (): void => {
-                          if (!isBranchCleared) {
-                            setBonusHint({ lessonId: bonus.id, text: 'Пройди развилку' });
-                            return;
-                          }
-                          if (!isUnlocked) {
-                            if (keys >= keyCost) {
-                              const ok = unlockBonusLesson(bonus.id, keyCost);
-                              if (ok) {
-                                startLesson(bonus.id);
-                              }
-                            } else {
-                              setBonusHint({
-                                lessonId: bonus.id,
-                                text: `Нужно ${keyCost} кл. (у тебя ${keys})`,
-                              });
-                            }
-                            return;
-                          }
-                          startLesson(bonus.id);
-                        };
 
                         return (
                           <div
@@ -215,14 +397,14 @@ export function SwampMap() {
                           >
                             <button
                               type="button"
-                              onClick={handleBonusClick}
-                              aria-label={
-                                !isBranchCleared
-                                  ? `${bonus.title}: сначала пройди развилку`
-                                  : !isUnlocked
-                                    ? `${bonus.title}: открыть за ${keyCost} ключиков`
-                                    : `${bonus.title}: начать бонусный урок`
+                              onClick={() =>
+                                setSelectedNode({
+                                  lesson: bonus,
+                                  anchorX: isCoins ? 'left' : 'right',
+                                  isPathLocked: !isBranchCleared,
+                                })
                               }
+                              aria-label={`${bonus.title}: открыть превью урока`}
                               className={`relative flex flex-col items-center ${
                                 !isBranchCleared ? 'opacity-60' : ''
                               }`}
@@ -255,42 +437,18 @@ export function SwampMap() {
                                 )}
                               </span>
 
-                              {!isBranchCleared && (
-                                <span className="mt-1 whitespace-nowrap font-display text-[11px] leading-none text-[#f2edb4]">
-                                  {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
-                                </span>
-                              )}
-                              {isBranchCleared && !isUnlocked && (
-                                <span className="mt-1 flex items-center gap-0.5 whitespace-nowrap font-display text-[11px] leading-none text-[#f2edb4]">
-                                  <img
-                                    src={keyUrl}
-                                    alt=""
-                                    className="pixelated h-4 w-6 object-contain"
-                                  />
-                                  <span>{keyCost}</span>
-                                </span>
-                              )}
-                              {isUnlocked && (
-                                <span
-                                  className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
-                                    isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
-                                  }`}
-                                >
-                                  {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
-                                </span>
-                              )}
-                            </button>
-
-                            {/* Компактная пиксельная плашка-подсказка под нажатой кувшинкой. */}
-                            {bonusHint?.lessonId === bonus.id && (
+                              {/* Штатная подпись под кувшинкой: всегда только тип награды. */}
                               <span
-                                className={`absolute top-full z-30 mt-2 w-max max-w-[150px] rounded-md border-2 border-[#141D1C] bg-[#EFE1C6] px-1.5 py-1 text-center font-display text-[9px] font-bold leading-tight text-[#141D1C] ${
-                                  isCoins ? 'left-0' : 'right-0'
+                                className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
+                                  isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
                                 }`}
                               >
-                                {bonusHint.text}
+                                {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
                               </span>
-                            )}
+                            </button>
+
+                            {/* Мини-окошко рендерится на уровне строки ниже — чтобы
+                                прибить его к границам контейнера w-72, а не кувшинки. */}
                           </div>
                         );
                       })}
@@ -299,7 +457,16 @@ export function SwampMap() {
                         type="button"
                         ref={isActive ? activeNodeRef : undefined}
                         disabled={!isClickable}
-                        onClick={isClickable ? () => startLesson(lesson.id) : undefined}
+                        onClick={
+                          isClickable
+                            ? () =>
+                                setSelectedNode({
+                                  lesson,
+                                  anchorX: getNodeAnchorX(index),
+                                  isPathLocked: false,
+                                })
+                            : undefined
+                        }
                         aria-label={
                           isCompleted
                             ? `${lesson.title}: пройден`
@@ -354,6 +521,21 @@ export function SwampMap() {
                           </>
                         )}
                       </button>
+
+                      {/* Мини-окошко-превью: открывается по клику на основную кувшинку
+                          или на одну из её боковых (coins / loot). */}
+                      {isSelectedHere && selectedNode !== null && (
+                        <LessonPreviewPopover
+                          node={selectedNode}
+                          isBottomRow={index >= lessons.length - 1}
+                          stars={lessonStars[selectedNode.lesson.id]}
+                          bonusStatus={bonusLessonStatus[selectedNode.lesson.id]}
+                          isUnlocked={unlockedBonusIds.includes(selectedNode.lesson.id)}
+                          keys={keys}
+                          onClose={() => setSelectedNode(null)}
+                          onStart={handleStartSelected}
+                        />
+                      )}
                     </div>
 
                     {index === 3 && (
