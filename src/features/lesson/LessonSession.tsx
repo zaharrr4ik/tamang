@@ -2,8 +2,8 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
-import chestUrl from '@/assets/icons/chest.png';
 import coinUrl from '@/assets/icons/coin.png';
+import keyUrl from '@/assets/icons/key.png';
 import lessBgUrl from '@/assets/icons/less.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
@@ -321,7 +321,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 </span>
               </div>
               <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                <img src={chestUrl} alt="" className="h-8 w-8 object-contain" />
+                <img
+                  src={keyUrl}
+                  alt=""
+                  className="pixelated h-8 w-12 object-contain"
+                />
                 <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
                   +{reward.keys}
                 </span>

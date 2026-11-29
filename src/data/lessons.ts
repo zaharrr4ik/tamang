@@ -17,7 +17,11 @@ export const LESSON_CORRECT_MOOD_GAIN = 4;
  *
  * Структура готова к будущему импорту из JSON/админки: урок = метаданные + tasks.
  */
-export const lessons: Lesson[] = [
+/**
+ * Основные уроки главы: кувшинки на тропе карты болота.
+ * Именно этот массив задаёт змейку карты и порядок прохождения главы.
+ */
+export const mainLessons: Lesson[] = [
   {
     id: 'lesson-greetings',
     title: 'Приветствие',
@@ -338,3 +342,149 @@ export const lessons: Lesson[] = [
     ],
   },
 ];
+
+/**
+ * Бонусные уроки: ответвления от основных кувшинок карты.
+ * `node-coins` — слева от узла, `node-loot` — справа; оба открываются за ключики
+ * только после прохождения своего `anchorLessonId` и дают награду один раз.
+ * Звёзд за них не начисляют — только монеты/XP за прохождение (порог точности 70%).
+ */
+export const bonusLessons: Lesson[] = [
+  {
+    id: 'node-coins',
+    title: 'Золотая кувшинка',
+    instruction: 'Собери перевод фразы питомца на русский язык.',
+    xpReward: 0,
+    mode: 'choice',
+    kind: 'coins',
+    anchorLessonId: 'lesson-cat',
+    keyCost: 3,
+    tasks: [
+      {
+        id: 'coins-1',
+        petPhrase: 'I have five coins.',
+        translation: 'У меня пять монет.',
+        words: [
+          { id: 'coin-1-1', text: 'У' },
+          { id: 'coin-1-2', text: 'меня' },
+          { id: 'coin-1-3', text: 'пять' },
+          { id: 'coin-1-4', text: 'монет.' },
+          { id: 'coin-1-5', text: 'четыре' },
+          { id: 'coin-1-6', text: 'ключ' },
+        ],
+        correctWordIds: ['coin-1-1', 'coin-1-2', 'coin-1-3', 'coin-1-4'],
+      },
+      {
+        id: 'coins-2',
+        petPhrase: 'This coin is very old.',
+        translation: 'Эта монета очень старая.',
+        words: [
+          { id: 'coin-2-1', text: 'Эта' },
+          { id: 'coin-2-2', text: 'монета' },
+          { id: 'coin-2-3', text: 'очень' },
+          { id: 'coin-2-4', text: 'старая.' },
+          { id: 'coin-2-5', text: 'новая' },
+          { id: 'coin-2-6', text: 'золотая' },
+        ],
+        correctWordIds: ['coin-2-1', 'coin-2-2', 'coin-2-3', 'coin-2-4'],
+      },
+      {
+        id: 'coins-3',
+        petPhrase: 'Give me the gold, please.',
+        translation: 'Дай мне золото, пожалуйста.',
+        words: [
+          { id: 'coin-3-1', text: 'Дай' },
+          { id: 'coin-3-2', text: 'мне' },
+          { id: 'coin-3-3', text: 'золото,' },
+          { id: 'coin-3-4', text: 'пожалуйста.' },
+          { id: 'coin-3-5', text: 'серебро' },
+          { id: 'coin-3-6', text: 'спасибо' },
+        ],
+        correctWordIds: ['coin-3-1', 'coin-3-2', 'coin-3-3', 'coin-3-4'],
+      },
+      {
+        id: 'coins-4',
+        petPhrase: 'Money cannot buy friends.',
+        translation: 'Деньги не могут купить друзей.',
+        words: [
+          { id: 'coin-4-1', text: 'Деньги' },
+          { id: 'coin-4-2', text: 'не' },
+          { id: 'coin-4-3', text: 'могут' },
+          { id: 'coin-4-4', text: 'купить' },
+          { id: 'coin-4-5', text: 'друзей.' },
+          { id: 'coin-4-6', text: 'всё' },
+          { id: 'coin-4-7', text: 'купили' },
+        ],
+        correctWordIds: ['coin-4-1', 'coin-4-2', 'coin-4-3', 'coin-4-4', 'coin-4-5'],
+      },
+    ],
+  },
+  {
+    id: 'node-loot',
+    title: 'Кладовая кувшинка',
+    instruction: 'Собери перевод фразы питомца на русский язык.',
+    xpReward: 0,
+    mode: 'choice',
+    kind: 'loot',
+    anchorLessonId: 'lesson-cat',
+    keyCost: 5,
+    tasks: [
+      {
+        id: 'loot-1',
+        petPhrase: 'I found an old map.',
+        translation: 'Я нашёл старую карту.',
+        words: [
+          { id: 'loot-1-1', text: 'Я' },
+          { id: 'loot-1-2', text: 'нашёл' },
+          { id: 'loot-1-3', text: 'старую' },
+          { id: 'loot-1-4', text: 'карту.' },
+          { id: 'loot-1-5', text: 'новый' },
+          { id: 'loot-1-6', text: 'клад' },
+        ],
+        correctWordIds: ['loot-1-1', 'loot-1-2', 'loot-1-3', 'loot-1-4'],
+      },
+      {
+        id: 'loot-2',
+        petPhrase: 'The chest is full of treasure.',
+        translation: 'Сундук полон сокровищ.',
+        words: [
+          { id: 'loot-2-1', text: 'Сундук' },
+          { id: 'loot-2-2', text: 'полон' },
+          { id: 'loot-2-3', text: 'сокровищ.' },
+          { id: 'loot-2-4', text: 'пуст' },
+          { id: 'loot-2-5', text: 'камней' },
+        ],
+        correctWordIds: ['loot-2-1', 'loot-2-2', 'loot-2-3'],
+      },
+      {
+        id: 'loot-3',
+        petPhrase: 'Let us open the chest.',
+        translation: 'Давай откроем сундук.',
+        words: [
+          { id: 'loot-3-1', text: 'Давай' },
+          { id: 'loot-3-2', text: 'откроем' },
+          { id: 'loot-3-3', text: 'сундук.' },
+          { id: 'loot-3-4', text: 'закроем' },
+          { id: 'loot-3-5', text: 'карту' },
+        ],
+        correctWordIds: ['loot-3-1', 'loot-3-2', 'loot-3-3'],
+      },
+      {
+        id: 'loot-4',
+        petPhrase: 'The treasure is under the bridge.',
+        translation: 'Сокровище под мостом.',
+        words: [
+          { id: 'loot-4-1', text: 'Сокровище' },
+          { id: 'loot-4-2', text: 'под' },
+          { id: 'loot-4-3', text: 'мостом.' },
+          { id: 'loot-4-4', text: 'над' },
+          { id: 'loot-4-5', text: 'кувшинкой' },
+        ],
+        correctWordIds: ['loot-4-1', 'loot-4-2', 'loot-4-3'],
+      },
+    ],
+  },
+];
+
+/** Все уроки игры: основные кувшинки тропы + бонусные ответвления. */
+export const lessons: Lesson[] = [...mainLessons, ...bonusLessons];

@@ -43,7 +43,7 @@ export function MenuView() {
           aria-label={`Ключики: ${keys}`}
           className="pixel-plate flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-0.5 bg-app-panel-deep p-1"
         >
-          <PixelIcon name="chest" className="h-10 w-10 self-center" />
+          <PixelIcon name="key" className="h-8 w-12 self-center" />
           <span className="font-display text-[15px] leading-none text-app-panel-text">
             x{keys}
           </span>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
+  BonusLessonStatus,
   Lesson,
   LessonReward,
   LessonStars,
@@ -8,7 +9,12 @@ import type {
   LessonTask,
   LessonTaskStatus,
 } from '@/types';
-import { LESSON_CORRECT_MOOD_GAIN, lessons as lessonsData } from '@/data/lessons';
+import {
+  LESSON_CORRECT_MOOD_GAIN,
+  bonusLessons,
+  lessons as allLessons,
+  mainLessons,
+} from '@/data/lessons';
 import { usePetStore } from './petStore';
 
 /** Ключ persist-хранилища прогресса уроков. */
@@ -26,8 +32,10 @@ const LESSON_REWARDS: Record<LessonStars, { xp: number; coins: number; keys: num
  * Уроки — статический импорт из src/data/lessons.ts, в localStorage хранится только прогресс.
  */
 export interface LessonStoreState {
-  /** Все доступные уроки (источник данных, не меняется). */
+  /** Основные уроки — кувшинки на тропе карты (источник данных, не меняется). */
   lessons: Lesson[];
+  /** Бонусные уроки — ответвления от основных кувшинок (источник данных, не меняется). */
+  bonusLessons: Lesson[];
   /** id текущего урока; null — сессия не открыта. */
   currentLessonId: string | null;
   /** Выбранные слова в порядке сборки ответа. */
@@ -36,10 +44,14 @@ export interface LessonStoreState {
   status: LessonStatus;
   /** Количество проверок ответа в текущей сессии. */
   attempts: number;
-  /** id завершённых уроков (персистится). */
+  /** id завершённых основных уроков (персистится). */
   completedLessonIds: string[];
-  /** Лучший результат по каждому уроку: 1–3 звезды (персистится). */
+  /** Лучший результат по каждому основному уроку: 1–3 звезды (персистится). */
   lessonStars: Record<string, LessonStars>;
+  /** id разблокированных бонусных уроков (персистится). */
+  unlockedBonusIds: string[];
+  /** Итог прохождения бонусных уроков: passed / failed (персистится). */
+  bonusLessonStatus: Record<string, BonusLessonStatus>;
   /** Индекс текущего задания в lesson.tasks. */
   currentTaskIndex: number;
   /** Статусы всех заданий урока: pending / correct / wrong. */
@@ -71,12 +83,22 @@ export interface LessonStoreState {
   nextLesson(): void;
   /** Закрыть урок: сбросить сессию. */
   exitLesson(): void;
+  /**
+   * Разблокировать бонусный урок за keyCost ключиков.
+   * Списывает ключики через `usePetStore.spendKeys`, при успехе добавляет id в
+   * `unlockedBonusIds`. Уже разблокированный урок повторно ключики не списывает
+   * и возвращает true.
+   */
+  unlockBonusLesson(lessonId: string, keyCost: number): boolean;
   /** Полный сброс прогресса уроков. */
   resetProgress(): void;
 }
 
-/** Что сохраняется в localStorage: завершённые уроки и рекорды звёзд. */
-type LessonPersistedState = Pick<LessonStoreState, 'completedLessonIds' | 'lessonStars'>;
+/** Что сохраняется в localStorage: прогресс основных и бонусных уроков. */
+type LessonPersistedState = Pick<
+  LessonStoreState,
+  'completedLessonIds' | 'lessonStars' | 'unlockedBonusIds' | 'bonusLessonStatus'
+>;
 
 /** Правильный ли порядок слов выбран ответ. */
 function isAnswerCorrect(selectedWordIds: readonly string[], correctWordIds: readonly string[]): boolean {
@@ -140,13 +162,16 @@ const IDLE_SESSION = {
 };
 
 /**
- * Миграция сохранений до версии 2: в старых сейвах нет рекордов звёзд.
- * Уже пройденным урокам ставим 1 звезду, чтобы игрок мог перепройти на 3.
+ * Миграция сохранений до версии 3: в сейвах v1/v2 нет рекордов звёзд и прогресса
+ * бонусных уроков. Уже пройденным основным урокам без звёзд ставим 1 звезду,
+ * чтобы игрок мог перепройти на 3; бонусные поля инициализируем пустыми.
  */
 function migratePersistedState(persisted: unknown): LessonPersistedState {
   const raw = (persisted ?? {}) as {
     completedLessonIds?: unknown;
     lessonStars?: unknown;
+    unlockedBonusIds?: unknown;
+    bonusLessonStatus?: unknown;
   };
 
   const completedLessonIds = Array.isArray(raw.completedLessonIds)
@@ -167,24 +192,40 @@ function migratePersistedState(persisted: unknown): LessonPersistedState {
     }
   }
 
-  return { completedLessonIds, lessonStars };
+  const unlockedBonusIds = Array.isArray(raw.unlockedBonusIds)
+    ? [...new Set(raw.unlockedBonusIds.filter((id): id is string => typeof id === 'string'))]
+    : [];
+
+  const bonusLessonStatus: Record<string, BonusLessonStatus> = {};
+  if (raw.bonusLessonStatus && typeof raw.bonusLessonStatus === 'object') {
+    for (const [lessonId, status] of Object.entries(raw.bonusLessonStatus)) {
+      if (status === 'passed' || status === 'failed') {
+        bonusLessonStatus[lessonId] = status;
+      }
+    }
+  }
+
+  return { completedLessonIds, lessonStars, unlockedBonusIds, bonusLessonStatus };
 }
 
 export const useLessonStore = create<LessonStoreState>()(
   persist(
     (set, get) => ({
-      lessons: lessonsData,
+      lessons: mainLessons,
+      bonusLessons,
       ...IDLE_SESSION,
       completedLessonIds: [],
       lessonStars: {},
+      unlockedBonusIds: [],
+      bonusLessonStatus: {},
 
       startLesson: (lessonId) => {
         const { completedLessonIds } = get();
         const requested = lessonId
-          ? lessonsData.find((lesson) => lesson.id === lessonId)
+          ? allLessons.find((lesson) => lesson.id === lessonId)
           : undefined;
         const fallback =
-          lessonsData.find((lesson) => !completedLessonIds.includes(lesson.id)) ?? lessonsData[0];
+          mainLessons.find((lesson) => !completedLessonIds.includes(lesson.id)) ?? mainLessons[0];
         const target = requested ?? fallback;
 
         if (!target) {
@@ -215,7 +256,7 @@ export const useLessonStore = create<LessonStoreState>()(
         if (status === 'correct' || status === 'wrong' || status === 'completed') {
           return;
         }
-        const lesson = lessonsData.find((item) => item.id === currentLessonId);
+        const lesson = allLessons.find((item) => item.id === currentLessonId);
         const task = lesson ? getCurrentTask(lesson, currentTaskIndex) : undefined;
         if (!task || !task.words.some((word) => word.id === wordId)) {
           return;
@@ -254,7 +295,7 @@ export const useLessonStore = create<LessonStoreState>()(
       checkAnswer: () => {
         const state = get();
         const lesson = state.currentLessonId
-          ? lessonsData.find((item) => item.id === state.currentLessonId)
+          ? allLessons.find((item) => item.id === state.currentLessonId)
           : undefined;
         const task = lesson ? getCurrentTask(lesson, state.currentTaskIndex) : undefined;
         if (!lesson || !task) {
@@ -297,7 +338,7 @@ export const useLessonStore = create<LessonStoreState>()(
         }
 
         const lesson = state.currentLessonId
-          ? lessonsData.find((item) => item.id === state.currentLessonId)
+          ? allLessons.find((item) => item.id === state.currentLessonId)
           : undefined;
         if (!lesson) {
           return;
@@ -344,62 +385,106 @@ export const useLessonStore = create<LessonStoreState>()(
 
         const taskCount = lesson.tasks.length;
         const accuracy = getAccuracy(taskCount, state.attempts);
-        const newStars = getStarsForAccuracy(accuracy);
-        // Record по id не знает про отсутствующий ключ — приводим к undefined явно.
-        const prevStars: LessonStars | 0 =
-          (state.lessonStars[lesson.id] as LessonStars | undefined) ?? 0;
-        const fullReward = LESSON_REWARDS[newStars];
-        const prevReward: { xp: number; coins: number; keys: number } =
-          prevStars === 0 ? { xp: 0, coins: 0, keys: 0 } : LESSON_REWARDS[prevStars];
-
-        // Награда выдаётся только за улучшение рекорда звёзд и только как разница
-        // между новой и предыдущей наградой — защита от фарма перепрохождений.
-        const earnedReward = {
-          xp: Math.max(0, fullReward.xp - prevReward.xp),
-          coins: Math.max(0, fullReward.coins - prevReward.coins),
-          keys: Math.max(0, fullReward.keys - prevReward.keys),
-        };
+        const lessonKind = lesson.kind ?? 'main';
+        const isBonusLesson = lessonKind === 'coins' || lessonKind === 'loot';
 
         let lastReward: LessonReward;
         let lessonStars = state.lessonStars;
+        let completedLessonIds = state.completedLessonIds;
+        let bonusLessonStatus = state.bonusLessonStatus;
+        // Настроение питомца растёт только за первое прохождение основного урока.
+        let isFirstMainCompletion = false;
 
-        if (newStars > prevStars) {
-          const grant = usePetStore.getState().grantLessonRewards(earnedReward);
-          lastReward = {
-            stars: newStars,
-            xp: earnedReward.xp,
-            coins: earnedReward.coins,
-            keys: earnedReward.keys,
-            bonusCoinsFromKeys: grant.bonusCoinsFromKeys,
-          };
-          lessonStars = { ...state.lessonStars, [lesson.id]: newStars };
+        if (isBonusLesson) {
+          // Бонусные уроки не дают звёзд: порог прохождения — точность 70%,
+          // награда выдаётся один раз и только за первый успех.
+          const previousStatus = state.bonusLessonStatus[lesson.id];
+          const passed = accuracy >= 70;
+
+          if (passed && previousStatus !== 'passed') {
+            const bonusReward =
+              lessonKind === 'coins'
+                ? { xp: 0, coins: 5, keys: 0 }
+                : { xp: 30, coins: 0, keys: 0 };
+            const grant = usePetStore.getState().grantLessonRewards(bonusReward);
+            lastReward = {
+              stars: 0,
+              xp: bonusReward.xp,
+              coins: bonusReward.coins,
+              keys: bonusReward.keys,
+              bonusCoinsFromKeys: grant.bonusCoinsFromKeys,
+            };
+            bonusLessonStatus = { ...state.bonusLessonStatus, [lesson.id]: 'passed' };
+          } else {
+            lastReward = {
+              stars: 0,
+              xp: 0,
+              coins: 0,
+              keys: 0,
+              bonusCoinsFromKeys: 0,
+            };
+            // Неудачную попытку фиксируем, но уже взятый 'passed' не понижаем.
+            if (!passed && previousStatus !== 'passed') {
+              bonusLessonStatus = { ...state.bonusLessonStatus, [lesson.id]: 'failed' };
+            }
+          }
         } else {
-          // Рекорд не улучшен: фактической награды нет.
-          lastReward = {
-            stars: newStars,
-            xp: 0,
-            coins: 0,
-            keys: 0,
-            bonusCoinsFromKeys: 0,
+          const newStars = getStarsForAccuracy(accuracy);
+          // Record по id не знает про отсутствующий ключ — приводим к undefined явно.
+          const prevStars: LessonStars | 0 =
+            (state.lessonStars[lesson.id] as LessonStars | undefined) ?? 0;
+          const fullReward = LESSON_REWARDS[newStars];
+          const prevReward: { xp: number; coins: number; keys: number } =
+            prevStars === 0 ? { xp: 0, coins: 0, keys: 0 } : LESSON_REWARDS[prevStars];
+
+          // Награда выдаётся только за улучшение рекорда звёзд и только как разница
+          // между новой и предыдущей наградой — защита от фарма перепрохождений.
+          const earnedReward = {
+            xp: Math.max(0, fullReward.xp - prevReward.xp),
+            coins: Math.max(0, fullReward.coins - prevReward.coins),
+            keys: Math.max(0, fullReward.keys - prevReward.keys),
           };
+
+          if (newStars > prevStars) {
+            const grant = usePetStore.getState().grantLessonRewards(earnedReward);
+            lastReward = {
+              stars: newStars,
+              xp: earnedReward.xp,
+              coins: earnedReward.coins,
+              keys: earnedReward.keys,
+              bonusCoinsFromKeys: grant.bonusCoinsFromKeys,
+            };
+            lessonStars = { ...state.lessonStars, [lesson.id]: newStars };
+          } else {
+            // Рекорд не улучшен: фактической награды нет.
+            lastReward = {
+              stars: newStars,
+              xp: 0,
+              coins: 0,
+              keys: 0,
+              bonusCoinsFromKeys: 0,
+            };
+          }
+
+          isFirstMainCompletion = !state.completedLessonIds.includes(lesson.id);
+          completedLessonIds = isFirstMainCompletion
+            ? [...state.completedLessonIds, lesson.id]
+            : state.completedLessonIds;
         }
 
-        const isFirstCompletion = !state.completedLessonIds.includes(lesson.id);
         set({
           status: 'completed',
           isReviewRound: false,
           // Ползунок шкалы доезжает до конца — все слоты зелёные.
           currentTaskIndex: lesson.tasks.length - 1,
-          completedLessonIds: isFirstCompletion
-            ? [...state.completedLessonIds, lesson.id]
-            : state.completedLessonIds,
+          completedLessonIds,
           lessonStars,
+          bonusLessonStatus,
           elapsedSeconds: getElapsedSeconds(state.startedAt),
           lastReward,
         });
 
-        // Настроение питомца растёт только за первое прохождение урока.
-        if (isFirstCompletion) {
+        if (isFirstMainCompletion) {
           usePetStore.getState().applyStatDelta({ mood: LESSON_CORRECT_MOOD_GAIN });
         }
       },
@@ -407,13 +492,13 @@ export const useLessonStore = create<LessonStoreState>()(
       nextLesson: () => {
         const state = get();
         const currentIndex = state.currentLessonId
-          ? lessonsData.findIndex((lesson) => lesson.id === state.currentLessonId)
+          ? mainLessons.findIndex((lesson) => lesson.id === state.currentLessonId)
           : -1;
         // Ищем после текущего урока, затем по кругу — чтобы не потерять незавершённые ранее.
         const ordered =
           currentIndex >= 0
-            ? [...lessonsData.slice(currentIndex + 1), ...lessonsData.slice(0, currentIndex)]
-            : lessonsData;
+            ? [...mainLessons.slice(currentIndex + 1), ...mainLessons.slice(0, currentIndex)]
+            : mainLessons;
         const next = ordered.find((lesson) => !state.completedLessonIds.includes(lesson.id));
 
         if (!next) {
@@ -439,21 +524,38 @@ export const useLessonStore = create<LessonStoreState>()(
         set({ ...IDLE_SESSION });
       },
 
+      unlockBonusLesson: (lessonId, keyCost) => {
+        const { unlockedBonusIds } = get();
+        // Повторная разблокировка не должна списывать ключики ещё раз.
+        if (unlockedBonusIds.includes(lessonId)) {
+          return true;
+        }
+        if (!usePetStore.getState().spendKeys(keyCost)) {
+          return false;
+        }
+        set({ unlockedBonusIds: [...unlockedBonusIds, lessonId] });
+        return true;
+      },
+
       resetProgress: () => {
         set({
           ...IDLE_SESSION,
           completedLessonIds: [],
           lessonStars: {},
+          unlockedBonusIds: [],
+          bonusLessonStatus: {},
         });
       },
     }),
     {
       name: LESSON_STORE_KEY,
-      version: 2,
+      version: 3,
       migrate: (persisted) => migratePersistedState(persisted),
       partialize: (state): LessonPersistedState => ({
         completedLessonIds: state.completedLessonIds,
         lessonStars: state.lessonStars,
+        unlockedBonusIds: state.unlockedBonusIds,
+        bonusLessonStatus: state.bonusLessonStatus,
       }),
     },
   ),

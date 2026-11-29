@@ -6,9 +6,10 @@ import compassUrl from '@/assets/icons/compass.png';
 import crownUrl from '@/assets/icons/crown.png';
 import fireUrl from '@/assets/icons/fire.png';
 import heartUrl from '@/assets/icons/heart.png';
+import keyUrl from '@/assets/icons/key.png';
 import lilyUrl from '@/assets/icons/lily.png';
 
-/** Доступные пиксельные иконки (прозрачные PNG 64×64 в src/assets/icons). */
+/** Доступные пиксельные иконки (прозрачные PNG в src/assets/icons). */
 export type PixelIconName =
   | 'lily'
   | 'chest'
@@ -17,7 +18,8 @@ export type PixelIconName =
   | 'heart'
   | 'coin'
   | 'fire'
-  | 'book';
+  | 'book'
+  | 'key';
 
 const ICON_SOURCES: Record<PixelIconName, string> = {
   lily: lilyUrl,
@@ -28,6 +30,7 @@ const ICON_SOURCES: Record<PixelIconName, string> = {
   coin: coinUrl,
   fire: fireUrl,
   book: bookUrl,
+  key: keyUrl,
 };
 
 interface PixelIconProps {
@@ -48,7 +51,7 @@ export function PixelIcon({ name, className, style }: PixelIconProps) {
       alt=""
       aria-hidden="true"
       draggable={false}
-      className={`pixelated shrink-0 select-none ${className ?? ''}`}
+      className={`pixelated shrink-0 select-none object-contain ${className ?? ''}`}
       style={style}
     />
   );

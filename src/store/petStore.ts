@@ -32,6 +32,11 @@ export interface PetStoreState extends PetState {
    * Возвращает, сколько монет добавлено автообменом.
    */
   grantLessonRewards(rewards: LessonRewardsGrant): LessonRewardsGrantResult;
+  /**
+   * Списывает amount ключиков, если их достаточно.
+   * Возвращает true при успешном списании и false, если ключиков не хватает.
+   */
+  spendKeys(amount: number): boolean;
   /** Клик по питомцу: mood +4, health +1 (clamp 0..100), expression='happy', lastInteractionAt=now. */
   petClick(): void;
   /** Изменяет статы на указанные дельты с ограничением в [minStat, maxStat]. */
@@ -228,6 +233,22 @@ export const usePetStore = create<PetStoreState>()(
         });
 
         return { bonusCoinsFromKeys };
+      },
+
+      spendKeys: (amount) => {
+        if (!Number.isFinite(amount) || amount < 0) {
+          return false;
+        }
+        const cost = Math.round(amount);
+        if (cost === 0) {
+          return true;
+        }
+        const state = get();
+        if (state.keys < cost) {
+          return false;
+        }
+        set({ keys: state.keys - cost });
+        return true;
       },
 
       petClick: () => {

@@ -81,6 +81,9 @@ export interface LessonTask {
   correctWordIds: string[];
 }
 
+/** Тип урока: основная кувшинка на тропе или бонусная ответвлённая. */
+export type LessonKind = 'main' | 'coins' | 'loot';
+
 /** Мок-урок: тема и последовательность заданий. */
 export interface Lesson {
   id: string;
@@ -91,14 +94,27 @@ export interface Lesson {
   tasks: LessonTask[];
   xpReward: number;
   mode?: LessonMode;
+  /** Тип урока; по умолчанию 'main' (основная кувшинка тропы). */
+  kind?: LessonKind;
+  /**
+   * ID основной кувшинки на тропе, от которой идёт ответвление.
+   * Пока этот основной урок не пройден, бонусную кувшинку открывать нельзя.
+   */
+  anchorLessonId?: string;
+  /** Стоимость разблокировки бонусного урока в ключиках. */
+  keyCost?: number;
 }
 
 /** Количество звёзд за урок: 1 — базовая, 3 — максимальная. */
 export type LessonStars = 1 | 2 | 3;
 
+/** Итог прохождения бонусного урока, который сохраняется в прогрессе. */
+export type BonusLessonStatus = 'passed' | 'failed';
+
 /** Фактически выданная награда за завершённое прохождение урока. */
 export interface LessonReward {
-  stars: LessonStars;
+  /** Звёзды: 0 — для бонусных уроков, где звёзды не начисляются. */
+  stars: LessonStars | 0;
   xp: number;
   coins: number;
   keys: number;

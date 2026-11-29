@@ -9,11 +9,15 @@ import { SwampMap } from './SwampMap';
  *  - если нет — карту болота с прогрессом.
  */
 export function LessonView() {
-  const currentLesson = useLessonStore((state) =>
-    state.currentLessonId === null
-      ? undefined
-      : state.lessons.find((lesson) => lesson.id === state.currentLessonId),
-  );
+  const currentLesson = useLessonStore((state) => {
+    if (state.currentLessonId === null) {
+      return undefined;
+    }
+    return (
+      state.lessons.find((lesson) => lesson.id === state.currentLessonId) ??
+      state.bonusLessons.find((lesson) => lesson.id === state.currentLessonId)
+    );
+  });
 
   // Урок запущен — показываем экран прохождения, иначе — карту болота.
   return currentLesson === undefined ? <SwampMap /> : <LessonSession lesson={currentLesson} />;
