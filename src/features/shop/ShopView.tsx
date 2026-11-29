@@ -6,7 +6,6 @@ import type { ShopItem } from '@/types';
 /** Русские подписи категорий товаров. */
 const CATEGORY_LABELS: Record<ShopItem['category'], string> = {
   outfit: 'Наряд',
-  food: 'Еда',
   accessory: 'Аксессуар',
 };
 

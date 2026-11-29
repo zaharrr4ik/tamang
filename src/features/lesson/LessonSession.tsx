@@ -1,13 +1,22 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
 import coinUrl from '@/assets/icons/coin.png';
 import lessBgUrl from '@/assets/icons/less.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
-import type { Lesson, LessonTaskStatus, WordToken } from '@/types';
+import type { Lesson, LessonReward, LessonTaskStatus, WordToken } from '@/types';
 import { useWordChipFlip } from './useWordChipFlip';
+
+/** Форматирует секунды как М:СС (например, 84 → 1:24). */
+function formatDuration(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.round(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
 
 /**
  * Общая сцена экрана урока: фон с мостиком на весь экран.
@@ -138,6 +147,8 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   const attempts = useLessonStore((state) => state.attempts);
   const currentTaskIndex = useLessonStore((state) => state.currentTaskIndex);
   const taskStatuses = useLessonStore((state) => state.taskStatuses);
+  const elapsedSeconds = useLessonStore((state) => state.elapsedSeconds);
+  const lastReward = useLessonStore((state) => state.lastReward);
   const selectWord = useLessonStore((state) => state.selectWord);
   const removeWordAt = useLessonStore((state) => state.removeWordAt);
   const clearAnswer = useLessonStore((state) => state.clearAnswer);
@@ -202,9 +213,21 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     const errorCount = Math.max(0, attempts - taskCount);
     const accuracy =
       taskCount > 0 ? Math.round((taskCount / Math.max(attempts, taskCount)) * 100) : 100;
-    const estimatedMinutes = Math.max(1, Math.round(taskCount * 0.4));
+    // Награда, реально выданная store при завершении (0 — если рекорд не улучшен).
+    const reward: LessonReward = lastReward ?? {
+      stars: 1,
+      xp: 0,
+      coins: 0,
+      keys: 0,
+      bonusCoinsFromKeys: 0,
+    };
+    // Монеты показываем вместе с бонусом за автообмен лишних ключиков.
+    const totalCoins = reward.coins + reward.bonusCoinsFromKeys;
+    const hasReward =
+      reward.xp > 0 || reward.coins > 0 || reward.keys > 0 || reward.bonusCoinsFromKeys > 0;
+
     const stats = [
-      { label: 'Время', value: `~${estimatedMinutes} мин` },
+      { label: 'Время', value: formatDuration(elapsedSeconds) },
       { label: 'Ошибки', value: String(errorCount) },
       { label: 'Точность', value: `${accuracy}%` },
     ];
@@ -266,23 +289,58 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             ))}
           </div>
 
-          {/* «Добыча»: три слота награды за урок. */}
+          {/* «Добыча»: фактические звёзды и начисленные за прохождение награды. */}
           <div className="rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] p-4">
             <h2 className="font-app text-base font-bold text-[#141D1C]">Добыча</h2>
-            <div className="mt-3 grid grid-cols-3 gap-2.5">
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-                <img src={starYellowUrl} alt="" className="h-9 w-9 object-contain" />
-                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+25 XP</span>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                <img src={starYellowUrl} alt="" className="h-8 w-8 object-contain" />
+                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                  x{reward.stars}
+                </span>
+                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                  Звёзды
+                </span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-                <img src={coinUrl} alt="" className="h-9 w-9 object-contain" />
-                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">+15</span>
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                <img src={bookUrl} alt="" className="h-8 w-8 object-contain" />
+                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                  +{reward.xp}
+                </span>
+                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                  Опыт
+                </span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2.5">
-                <img src={chestUrl} alt="" className="h-9 w-9 object-contain" />
-                <span className="mt-1 font-app text-sm font-bold text-[#141D1C]">Сундук</span>
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                <img src={coinUrl} alt="" className="h-8 w-8 object-contain" />
+                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                  +{totalCoins}
+                </span>
+                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                  Монеты
+                </span>
+              </div>
+              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                <img src={chestUrl} alt="" className="h-8 w-8 object-contain" />
+                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                  +{reward.keys}
+                </span>
+                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                  Ключики
+                </span>
               </div>
             </div>
+
+            {!hasReward && (
+              <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                Рекорд уже побит — награда выдаётся только за улучшение звёзд.
+              </p>
+            )}
+            {reward.bonusCoinsFromKeys > 0 && (
+              <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                Включая +{reward.bonusCoinsFromKeys} монет за автообмен лишних ключиков.
+              </p>
+            )}
           </div>
         </div>
 

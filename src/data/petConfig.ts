@@ -26,13 +26,31 @@ export interface PetConfig {
   levelThresholds: readonly number[];
   /** Стартовый запас монет. */
   defaultCoins: number;
-  /** Стартовый запас еды (клубника). */
-  defaultFood: number;
+  /** Стартовый запас ключиков. */
+  defaultKeys: number;
+  /** Максимальный запас ключиков: всё сверх лимита автоматически обменивается. */
+  maxKeys: number;
+  /** Сколько лишних ключиков даёт +1 монету при автообмене. */
+  keysPerCoinExchange: number;
 }
+
+/** Базовый ранг лягушки: порог опыта и название. */
+export interface PetRank {
+  minXp: number;
+  title: string;
+}
+
+/** Базовые ранги лягушки по накопленному XP (по возрастанию порога). */
+export const PET_RANKS: readonly PetRank[] = [
+  { minXp: 0, title: 'Головастик' },
+  { minXp: 50, title: 'Квакун' },
+  { minXp: 150, title: 'Лягушонок-полиглот' },
+  { minXp: 300, title: 'Полиглот' },
+];
 
 export const PET_CONFIG: PetConfig = {
   defaultName: 'Таманг',
-  defaultStats: { health: 100, mood: 100, satiety: 60 },
+  defaultStats: { health: 100, mood: 100 },
   expressions: {
     idle: '🐥',
     happy: '🥰',
@@ -46,8 +64,27 @@ export const PET_CONFIG: PetConfig = {
   reactionTimeoutMs: 1200,
   levelThresholds: [0, 50, 120, 220, 350, 520, 750, 1050],
   defaultCoins: 120,
-  defaultFood: 2,
+  defaultKeys: 0,
+  maxKeys: 20,
+  keysPerCoinExchange: 3,
 };
+
+/**
+ * Ранг лягушки по накопленному опыту.
+ * Пороги и названия заданы PET_RANKS; XP ниже нуля и нечисловые значения дают первый ранг.
+ */
+export function getPetRank(totalXp: number): string {
+  if (!Number.isFinite(totalXp) || totalXp <= 0) {
+    return PET_RANKS[0].title;
+  }
+  let rank = PET_RANKS[0].title;
+  for (const item of PET_RANKS) {
+    if (totalXp >= item.minXp) {
+      rank = item.title;
+    }
+  }
+  return rank;
+}
 
 /**
  * Уровень питомца по накопленному опыту (нумерация с 1).

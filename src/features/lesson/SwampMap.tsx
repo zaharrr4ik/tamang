@@ -57,6 +57,7 @@ function getNodeOffsetClass(index: number): string {
 export function SwampMap() {
   const lessons = useLessonStore((state) => state.lessons);
   const completedLessonIds = useLessonStore((state) => state.completedLessonIds);
+  const lessonStars = useLessonStore((state) => state.lessonStars);
   const startLesson = useLessonStore((state) => state.startLesson);
 
   // Первый непройденный урок — текущий. Если все уроки пройдены, findIndex вернёт -1,
@@ -199,10 +200,10 @@ export function SwampMap() {
                           isClickable ? 'cursor-pointer' : ''
                         }`}
                       >
-                        {/* Пройденный урок: кувшинка и три звезды над ней */}
+                        {/* Пройденный урок: кувшинка и столько звёзд, сколько заработано. */}
                         {isCompleted && (
                           <>
-                            <StarRow filled={3} />
+                            <StarRow filled={lessonStars[lesson.id] ?? 0} />
                             <img
                               src={lilyDefaultUrl}
                               alt=""

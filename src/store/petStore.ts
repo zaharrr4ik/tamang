@@ -6,6 +6,18 @@ import { PET_CONFIG } from '@/data/petConfig';
 /** Ключ persist-хранилища питомца. */
 export const PET_STORE_KEY = 'tamang.pet';
 
+/** Награда, которую урок передаёт питомцу. */
+export interface LessonRewardsGrant {
+  xp: number;
+  coins: number;
+  keys: number;
+}
+
+/** Результат начисления наград: сколько монет дал автообмен лишних ключиков. */
+export interface LessonRewardsGrantResult {
+  bonusCoinsFromKeys: number;
+}
+
 /**
  * Публичное состояние питомца + действия.
  * Компоненты читают только через селекторы: `usePetStore((s) => s.stats)`.
@@ -13,6 +25,13 @@ export const PET_STORE_KEY = 'tamang.pet';
 export interface PetStoreState extends PetState {
   /** Добавляет опыт (только положительное конечное число). */
   addXp(amount: number): void;
+  /**
+   * Начисляет награду за урок: XP, монеты и ключики.
+   * Ключики сверх PET_CONFIG.maxKeys автоматически обмениваются:
+   * каждые keysPerCoinExchange лишних ключиков дают +1 монету.
+   * Возвращает, сколько монет добавлено автообменом.
+   */
+  grantLessonRewards(rewards: LessonRewardsGrant): LessonRewardsGrantResult;
   /** Клик по питомцу: mood +4, health +1 (clamp 0..100), expression='happy', lastInteractionAt=now. */
   petClick(): void;
   /** Изменяет статы на указанные дельты с ограничением в [minStat, maxStat]. */
@@ -43,7 +62,7 @@ type PetPersistedState = Pick<
   | 'totalXp'
   | 'lastInteractionAt'
   | 'coins'
-  | 'food'
+  | 'keys'
   | 'streak'
   | 'lastVisitDate'
 >;
@@ -67,6 +86,11 @@ function clampStat(value: number): number {
   return Math.min(PET_CONFIG.maxStat, Math.max(PET_CONFIG.minStat, Math.round(value)));
 }
 
+/** Неотрицательное целое для наград: мусорные значения превращаются в 0. */
+function toRewardCount(value: number): number {
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}
+
 /** Значение по умолчанию для нового сохранения. */
 const DEFAULT_PERSISTED_STATE: PetPersistedState = {
   name: PET_CONFIG.defaultName,
@@ -75,12 +99,12 @@ const DEFAULT_PERSISTED_STATE: PetPersistedState = {
   totalXp: 0,
   lastInteractionAt: null,
   coins: PET_CONFIG.defaultCoins,
-  food: PET_CONFIG.defaultFood,
+  keys: PET_CONFIG.defaultKeys,
   streak: 1,
   lastVisitDate: null,
 };
 
-/** Безопасно читает стат из старого сохранения (может не содержать satiety). */
+/** Безопасно читает стат из старого сохранения. */
 function normalizeStat(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? clampStat(value) : clampStat(fallback);
 }
@@ -93,9 +117,15 @@ function normalizeCount(value: unknown, fallback: number): number {
   return Math.max(0, Math.round(value));
 }
 
+/** Ключики нормализуются и не могут превысить лимит PET_CONFIG.maxKeys. */
+function normalizeKeys(value: unknown): number {
+  return Math.min(PET_CONFIG.maxKeys, normalizeCount(value, PET_CONFIG.defaultKeys));
+}
+
 /**
- * Миграция сохранений до версии 2: в старых сейвах нет satiety, монет, еды и серии.
- * Намеренно терпима к отсутствующим/битым полям — данные игрока не должны теряться.
+ * Миграция сохранений до версии 3: в старых сейвах нет ключиков, зато есть
+ * устаревшие поля старой механики кормления — они просто отбрасываются, данные игрока сохраняются.
+ * Намеренно терпима к отсутствующим/битым полям.
  */
 function migratePersistedState(persisted: unknown): PetPersistedState {
   if (!persisted || typeof persisted !== 'object') {
@@ -112,7 +142,6 @@ function migratePersistedState(persisted: unknown): PetPersistedState {
     stats: {
       health: normalizeStat(raw.stats?.health, PET_CONFIG.defaultStats.health),
       mood: normalizeStat(raw.stats?.mood, PET_CONFIG.defaultStats.mood),
-      satiety: normalizeStat(raw.stats?.satiety, PET_CONFIG.defaultStats.satiety),
     },
     equippedItemIds: savedEquipped,
     totalXp: normalizeCount(raw.totalXp, DEFAULT_PERSISTED_STATE.totalXp),
@@ -121,7 +150,7 @@ function migratePersistedState(persisted: unknown): PetPersistedState {
         ? raw.lastInteractionAt
         : null,
     coins: normalizeCount(raw.coins, PET_CONFIG.defaultCoins),
-    food: normalizeCount(raw.food, PET_CONFIG.defaultFood),
+    keys: normalizeKeys(raw.keys),
     streak: Math.max(1, normalizeCount(raw.streak, DEFAULT_PERSISTED_STATE.streak)),
     lastVisitDate: typeof raw.lastVisitDate === 'string' ? raw.lastVisitDate : null,
   };
@@ -160,7 +189,7 @@ function scheduleIdleReset(set: (partial: Partial<PetStoreState>) => void): void
 
 export const usePetStore = create<PetStoreState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       name: PET_CONFIG.defaultName,
       stats: { ...PET_CONFIG.defaultStats },
       expression: 'idle',
@@ -168,7 +197,7 @@ export const usePetStore = create<PetStoreState>()(
       totalXp: 0,
       lastInteractionAt: null,
       coins: PET_CONFIG.defaultCoins,
-      food: PET_CONFIG.defaultFood,
+      keys: PET_CONFIG.defaultKeys,
       streak: 1,
       lastVisitDate: null,
 
@@ -179,12 +208,33 @@ export const usePetStore = create<PetStoreState>()(
         set((state) => ({ totalXp: state.totalXp + Math.round(amount) }));
       },
 
+      grantLessonRewards: ({ xp, coins, keys }) => {
+        const addXp = toRewardCount(xp);
+        const addCoins = toRewardCount(coins);
+        const addKeys = toRewardCount(keys);
+        const state = get();
+
+        // Лимит ключиков: всё сверх maxKeys обменивается на монеты пачками
+        // по keysPerCoinExchange штук; неполная пачка сверх лимита сгорает.
+        const totalKeys = state.keys + addKeys;
+        const excess = Math.max(0, totalKeys - PET_CONFIG.maxKeys);
+        const bonusCoinsFromKeys = Math.floor(excess / PET_CONFIG.keysPerCoinExchange);
+        const nextKeys = Math.min(PET_CONFIG.maxKeys, totalKeys);
+
+        set({
+          totalXp: state.totalXp + addXp,
+          coins: state.coins + addCoins + bonusCoinsFromKeys,
+          keys: nextKeys,
+        });
+
+        return { bonusCoinsFromKeys };
+      },
+
       petClick: () => {
         set((state) => ({
           stats: {
             health: applyDelta(state.stats.health, PET_CONFIG.clickHealthGain),
             mood: applyDelta(state.stats.mood, PET_CONFIG.clickMoodGain),
-            satiety: state.stats.satiety,
           },
           expression: 'happy',
           lastInteractionAt: Date.now(),
@@ -198,7 +248,6 @@ export const usePetStore = create<PetStoreState>()(
           stats: {
             health: applyDelta(state.stats.health, delta.health),
             mood: applyDelta(state.stats.mood, delta.mood),
-            satiety: applyDelta(state.stats.satiety, delta.satiety),
           },
         }));
       },
@@ -259,7 +308,7 @@ export const usePetStore = create<PetStoreState>()(
           totalXp: 0,
           lastInteractionAt: null,
           coins: PET_CONFIG.defaultCoins,
-          food: PET_CONFIG.defaultFood,
+          keys: PET_CONFIG.defaultKeys,
           streak: 1,
           lastVisitDate: null,
         });
@@ -267,7 +316,7 @@ export const usePetStore = create<PetStoreState>()(
     }),
     {
       name: PET_STORE_KEY,
-      version: 2,
+      version: 3,
       migrate: (persisted) => migratePersistedState(persisted),
       partialize: (state): PetPersistedState => ({
         name: state.name,
@@ -276,7 +325,7 @@ export const usePetStore = create<PetStoreState>()(
         totalXp: state.totalXp,
         lastInteractionAt: state.lastInteractionAt,
         coins: state.coins,
-        food: state.food,
+        keys: state.keys,
         streak: state.streak,
         lastVisitDate: state.lastVisitDate,
       }),

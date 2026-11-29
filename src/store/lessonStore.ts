@@ -1,11 +1,25 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Lesson, LessonStatus, LessonTask, LessonTaskStatus } from '@/types';
+import type {
+  Lesson,
+  LessonReward,
+  LessonStars,
+  LessonStatus,
+  LessonTask,
+  LessonTaskStatus,
+} from '@/types';
 import { LESSON_CORRECT_MOOD_GAIN, lessons as lessonsData } from '@/data/lessons';
 import { usePetStore } from './petStore';
 
 /** Ключ persist-хранилища прогресса уроков. */
 export const LESSON_STORE_KEY = 'tamang.lesson-progress';
+
+/** Базовая награда за урок по количеству звёзд. */
+const LESSON_REWARDS: Record<LessonStars, { xp: number; coins: number; keys: number }> = {
+  3: { keys: 2, coins: 3, xp: 15 },
+  2: { keys: 1, coins: 2, xp: 12 },
+  1: { keys: 0, coins: 1, xp: 10 },
+};
 
 /**
  * Состояние модуля уроков: текущая сессия (задание + статусы) и прогресс прохождения.
@@ -24,12 +38,20 @@ export interface LessonStoreState {
   attempts: number;
   /** id завершённых уроков (персистится). */
   completedLessonIds: string[];
+  /** Лучший результат по каждому уроку: 1–3 звезды (персистится). */
+  lessonStars: Record<string, LessonStars>;
   /** Индекс текущего задания в lesson.tasks. */
   currentTaskIndex: number;
   /** Статусы всех заданий урока: pending / correct / wrong. */
   taskStatuses: LessonTaskStatus[];
   /** Идёт круг исправления ошибок (возврат на красные задания). */
   isReviewRound: boolean;
+  /** Timestamp старта сессии (мс) для реального таймера урока. */
+  startedAt: number | null;
+  /** Длительность завершённого прохождения, секунд. */
+  elapsedSeconds: number;
+  /** Награда, фактически выданная за текущее прохождение. */
+  lastReward: LessonReward | null;
   /** Без id — первый незавершённый урок, иначе первый урок. */
   startLesson(lessonId?: string): void;
   /** Добавить слово в ответ; повторный клик по уже выбранному игнорируется. */
@@ -42,7 +64,7 @@ export interface LessonStoreState {
   checkAnswer(): boolean;
   /**
    * Перейти к следующему заданию: сначала линейный проход, затем круг исправления
-   * ошибок; когда все задания верны — урок засчитывается и начисляется XP.
+   * ошибок; когда все задания верны — урок засчитывается и начисляются награды.
    */
   nextTask(): void;
   /** Перейти к следующему незавершённому уроку; если таких нет — status='completed'. */
@@ -53,8 +75,8 @@ export interface LessonStoreState {
   resetProgress(): void;
 }
 
-/** Что сохраняется в localStorage: только список завершённых уроков. */
-type LessonPersistedState = Pick<LessonStoreState, 'completedLessonIds'>;
+/** Что сохраняется в localStorage: завершённые уроки и рекорды звёзд. */
+type LessonPersistedState = Pick<LessonStoreState, 'completedLessonIds' | 'lessonStars'>;
 
 /** Правильный ли порядок слов выбран ответ. */
 function isAnswerCorrect(selectedWordIds: readonly string[], correctWordIds: readonly string[]): boolean {
@@ -79,6 +101,30 @@ function isLessonSolved(taskStatuses: readonly LessonTaskStatus[]): boolean {
   return !taskStatuses.some((status) => status === 'wrong' || status === 'pending');
 }
 
+/** Точность прохождения в процентах по числу проверок ответа. */
+function getAccuracy(taskCount: number, attempts: number): number {
+  return taskCount > 0 ? Math.round((taskCount / Math.max(attempts, taskCount)) * 100) : 100;
+}
+
+/** Звёзды за точность: 90%+ — 3, 75%+ — 2, иначе 1. */
+function getStarsForAccuracy(accuracy: number): LessonStars {
+  if (accuracy >= 90) {
+    return 3;
+  }
+  if (accuracy >= 75) {
+    return 2;
+  }
+  return 1;
+}
+
+/** Длительность сессии в секундах от startedAt до сейчас. */
+function getElapsedSeconds(startedAt: number | null): number {
+  if (startedAt === null) {
+    return 0;
+  }
+  return Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+}
+
 /** Сброс сессии урока в «не начат». */
 const IDLE_SESSION = {
   currentLessonId: null,
@@ -88,7 +134,41 @@ const IDLE_SESSION = {
   currentTaskIndex: 0,
   taskStatuses: [] as LessonTaskStatus[],
   isReviewRound: false,
+  startedAt: null as number | null,
+  elapsedSeconds: 0,
+  lastReward: null as LessonReward | null,
 };
+
+/**
+ * Миграция сохранений до версии 2: в старых сейвах нет рекордов звёзд.
+ * Уже пройденным урокам ставим 1 звезду, чтобы игрок мог перепройти на 3.
+ */
+function migratePersistedState(persisted: unknown): LessonPersistedState {
+  const raw = (persisted ?? {}) as {
+    completedLessonIds?: unknown;
+    lessonStars?: unknown;
+  };
+
+  const completedLessonIds = Array.isArray(raw.completedLessonIds)
+    ? raw.completedLessonIds.filter((id): id is string => typeof id === 'string')
+    : [];
+
+  const lessonStars: Record<string, LessonStars> = {};
+  if (raw.lessonStars && typeof raw.lessonStars === 'object') {
+    for (const [lessonId, stars] of Object.entries(raw.lessonStars)) {
+      if (stars === 1 || stars === 2 || stars === 3) {
+        lessonStars[lessonId] = stars;
+      }
+    }
+  }
+  for (const lessonId of completedLessonIds) {
+    if (lessonStars[lessonId] === undefined) {
+      lessonStars[lessonId] = 1;
+    }
+  }
+
+  return { completedLessonIds, lessonStars };
+}
 
 export const useLessonStore = create<LessonStoreState>()(
   persist(
@@ -96,6 +176,7 @@ export const useLessonStore = create<LessonStoreState>()(
       lessons: lessonsData,
       ...IDLE_SESSION,
       completedLessonIds: [],
+      lessonStars: {},
 
       startLesson: (lessonId) => {
         const { completedLessonIds } = get();
@@ -119,6 +200,9 @@ export const useLessonStore = create<LessonStoreState>()(
           currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(target),
           isReviewRound: false,
+          startedAt: Date.now(),
+          elapsedSeconds: 0,
+          lastReward: null,
         });
       },
 
@@ -252,9 +336,52 @@ export const useLessonStore = create<LessonStoreState>()(
           return;
         }
 
-        // Все задания верны — урок пройден. XP и настроение — только за первое прохождение.
+        // Все задания верны — урок пройден. Итог считается ровно один раз:
+        // дальше status уже 'completed', и nextTask выходит в начале.
         if (!isLessonSolved(state.taskStatuses)) {
           return;
+        }
+
+        const taskCount = lesson.tasks.length;
+        const accuracy = getAccuracy(taskCount, state.attempts);
+        const newStars = getStarsForAccuracy(accuracy);
+        // Record по id не знает про отсутствующий ключ — приводим к undefined явно.
+        const prevStars: LessonStars | 0 =
+          (state.lessonStars[lesson.id] as LessonStars | undefined) ?? 0;
+        const fullReward = LESSON_REWARDS[newStars];
+        const prevReward: { xp: number; coins: number; keys: number } =
+          prevStars === 0 ? { xp: 0, coins: 0, keys: 0 } : LESSON_REWARDS[prevStars];
+
+        // Награда выдаётся только за улучшение рекорда звёзд и только как разница
+        // между новой и предыдущей наградой — защита от фарма перепрохождений.
+        const earnedReward = {
+          xp: Math.max(0, fullReward.xp - prevReward.xp),
+          coins: Math.max(0, fullReward.coins - prevReward.coins),
+          keys: Math.max(0, fullReward.keys - prevReward.keys),
+        };
+
+        let lastReward: LessonReward;
+        let lessonStars = state.lessonStars;
+
+        if (newStars > prevStars) {
+          const grant = usePetStore.getState().grantLessonRewards(earnedReward);
+          lastReward = {
+            stars: newStars,
+            xp: earnedReward.xp,
+            coins: earnedReward.coins,
+            keys: earnedReward.keys,
+            bonusCoinsFromKeys: grant.bonusCoinsFromKeys,
+          };
+          lessonStars = { ...state.lessonStars, [lesson.id]: newStars };
+        } else {
+          // Рекорд не улучшен: фактической награды нет.
+          lastReward = {
+            stars: newStars,
+            xp: 0,
+            coins: 0,
+            keys: 0,
+            bonusCoinsFromKeys: 0,
+          };
         }
 
         const isFirstCompletion = !state.completedLessonIds.includes(lesson.id);
@@ -266,12 +393,14 @@ export const useLessonStore = create<LessonStoreState>()(
           completedLessonIds: isFirstCompletion
             ? [...state.completedLessonIds, lesson.id]
             : state.completedLessonIds,
+          lessonStars,
+          elapsedSeconds: getElapsedSeconds(state.startedAt),
+          lastReward,
         });
 
+        // Настроение питомца растёт только за первое прохождение урока.
         if (isFirstCompletion) {
-          const pet = usePetStore.getState();
-          pet.addXp(lesson.xpReward);
-          pet.applyStatDelta({ mood: LESSON_CORRECT_MOOD_GAIN });
+          usePetStore.getState().applyStatDelta({ mood: LESSON_CORRECT_MOOD_GAIN });
         }
       },
 
@@ -300,6 +429,9 @@ export const useLessonStore = create<LessonStoreState>()(
           currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(next),
           isReviewRound: false,
+          startedAt: Date.now(),
+          elapsedSeconds: 0,
+          lastReward: null,
         });
       },
 
@@ -311,14 +443,17 @@ export const useLessonStore = create<LessonStoreState>()(
         set({
           ...IDLE_SESSION,
           completedLessonIds: [],
+          lessonStars: {},
         });
       },
     }),
     {
       name: LESSON_STORE_KEY,
-      version: 1,
+      version: 2,
+      migrate: (persisted) => migratePersistedState(persisted),
       partialize: (state): LessonPersistedState => ({
         completedLessonIds: state.completedLessonIds,
+        lessonStars: state.lessonStars,
       }),
     },
   ),

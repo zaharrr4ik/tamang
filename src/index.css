@@ -87,9 +87,6 @@
   --app-nav-text: #cfdcc4;
   --app-level-track: #1f3f40;
   --app-level-fill: #82e973;
-  --app-food-plate: #182827;
-  --app-satiety-track: #ccebd7;
-  --app-satiety-fill: #6f9677;
 
   /* Pixel shadows (never blurred) */
   --app-shadow: 4px 4px 0 0 var(--app-ink);
@@ -142,9 +139,6 @@ html.dark {
   --app-nav-text: #cfdcc4;
   --app-level-track: #1f3f40;
   --app-level-fill: #82e973;
-  --app-food-plate: #182827;
-  --app-satiety-track: #ccebd7;
-  --app-satiety-fill: #6f9677;
 
   --app-shadow: 4px 4px 0 0 var(--app-ink);
   --app-pixel-shadow: 4px 4px 0 0 var(--app-ink);

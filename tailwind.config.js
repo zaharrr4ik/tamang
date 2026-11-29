@@ -38,9 +38,6 @@ export default {
           'nav-text': 'var(--app-nav-text)',
           'level-track': 'var(--app-level-track)',
           'level-fill': 'var(--app-level-fill)',
-          'food-plate': 'var(--app-food-plate)',
-          'satiety-track': 'var(--app-satiety-track)',
-          'satiety-fill': 'var(--app-satiety-fill)',
         },
       },
       borderRadius: {

@@ -8,11 +8,10 @@ import type { ShopItem } from '@/types';
 const CATEGORY_LABELS: Record<ShopItem['category'], string> = {
   outfit: 'Наряд',
   accessory: 'Аксессуар',
-  food: 'Еда',
 };
 
-/** В гардеробе только наряды и аксессуары: еда — не одежда. */
-const wardrobeItems = shopItems.filter((item) => item.category !== 'food');
+/** В гардеробе все товары магазина: наряды и аксессуары. */
+const wardrobeItems = shopItems;
 
 /**
  * Гардероб: список нарядов и аксессуаров из магазина.

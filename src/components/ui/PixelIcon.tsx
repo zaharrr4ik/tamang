@@ -7,7 +7,6 @@ import crownUrl from '@/assets/icons/crown.png';
 import fireUrl from '@/assets/icons/fire.png';
 import heartUrl from '@/assets/icons/heart.png';
 import lilyUrl from '@/assets/icons/lily.png';
-import strawberryUrl from '@/assets/icons/strawberry.png';
 
 /** Доступные пиксельные иконки (прозрачные PNG 64×64 в src/assets/icons). */
 export type PixelIconName =
@@ -18,7 +17,6 @@ export type PixelIconName =
   | 'heart'
   | 'coin'
   | 'fire'
-  | 'strawberry'
   | 'book';
 
 const ICON_SOURCES: Record<PixelIconName, string> = {
@@ -29,7 +27,6 @@ const ICON_SOURCES: Record<PixelIconName, string> = {
   heart: heartUrl,
   coin: coinUrl,
   fire: fireUrl,
-  strawberry: strawberryUrl,
   book: bookUrl,
 };
 

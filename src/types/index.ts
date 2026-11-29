@@ -32,8 +32,6 @@ export type PetExpression = 'idle' | 'happy' | 'sad' | 'sleeping';
 export interface PetStats {
   health: number;
   mood: number;
-  /** Сытость: 0 — голоден, 100 — сыт. */
-  satiety: number;
 }
 
 /** Публичное состояние питомца (то, что хранится и персистится). */
@@ -50,8 +48,8 @@ export interface PetState {
   lastInteractionAt: number | null;
   /** Монеты игрока. */
   coins: number;
-  /** Запас еды (клубника), штук. */
-  food: number;
+  /** Ключики игрока: награда за уроки, лимит и автообмен задаёт PET_CONFIG. */
+  keys: number;
   /** Серия заходов подряд: сколько дней подряд игрок заходил. */
   streak: number;
   /** Дата последнего захода в формате YYYY-MM-DD (локальная), для серии. */
@@ -95,12 +93,31 @@ export interface Lesson {
   mode?: LessonMode;
 }
 
+/** Количество звёзд за урок: 1 — базовая, 3 — максимальная. */
+export type LessonStars = 1 | 2 | 3;
+
+/** Фактически выданная награда за завершённое прохождение урока. */
+export interface LessonReward {
+  stars: LessonStars;
+  xp: number;
+  coins: number;
+  keys: number;
+  /** Монеты, дополнительно полученные автообменом лишних ключиков. */
+  bonusCoinsFromKeys: number;
+}
+
 /** Текущая сессия урока. */
 export interface LessonSession {
   lessonId: string;
   selectedWordIds: string[];
   status: LessonStatus;
   attempts: number;
+  /** Timestamp старта сессии (мс) для реального таймера урока. */
+  startedAt: number | null;
+  /** Длительность завершённого прохождения, секунд. */
+  elapsedSeconds: number;
+  /** Награда, фактически выданная за текущее прохождение. */
+  lastReward: LessonReward | null;
 }
 
 /** Товар магазина (мок). */
@@ -110,7 +127,7 @@ export interface ShopItem {
   description: string;
   emoji: string;
   price: number;
-  category: 'outfit' | 'food' | 'accessory';
+  category: 'outfit' | 'accessory';
   /** Выдан игроку изначально. */
   ownedByDefault?: boolean;
 }

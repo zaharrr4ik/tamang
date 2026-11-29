@@ -25,15 +25,6 @@ export const shopItems: ShopItem[] = [
     ownedByDefault: true,
   },
   {
-    id: 'item-fish',
-    title: 'Рыбка',
-    description: 'Любимое лакомство питомца',
-    emoji: '🐟',
-    price: 15,
-    category: 'food',
-    ownedByDefault: true,
-  },
-  {
     id: 'item-crown',
     title: 'Корона',
     description: 'Королевский вид для особых случаев',
@@ -56,13 +47,5 @@ export const shopItems: ShopItem[] = [
     emoji: '🧥',
     price: 90,
     category: 'outfit',
-  },
-  {
-    id: 'item-cookie',
-    title: 'Печенье',
-    description: 'Хрустящее печенье к чаю',
-    emoji: '🍪',
-    price: 20,
-    category: 'food',
   },
 ];

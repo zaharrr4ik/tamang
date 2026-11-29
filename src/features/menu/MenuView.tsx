@@ -1,21 +1,22 @@
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { PixelButton } from '@/components/ui/PixelButton';
 import { PixelIcon } from '@/components/ui/PixelIcon';
+import { getPetRank } from '@/data/petConfig';
 import { usePetStore, useUiStore } from '@/store';
 
 /**
  * Главное меню нижней зоны: тёмная игровая панель по макету primer.png.
- * Сверху — строка «Сытость» (иконка сердца, шкала и плашка еды),
+ * Сверху — текущий ранг лягушки по XP и запас ключиков,
  * снизу — большая CTA «На болото», открывающая урок.
  * Панель занимает всю зону и не скроллится.
  */
 export function MenuView() {
-  const satiety = usePetStore((state) => state.stats.satiety);
-  const food = usePetStore((state) => state.food);
+  const totalXp = usePetStore((state) => state.totalXp);
+  const keys = usePetStore((state) => state.keys);
   const openTab = useUiStore((state) => state.openTab);
   const { playSound, vibrate } = useUiFeedback();
 
-  const satietyPercent = Math.min(100, Math.max(0, Math.round(satiety)));
+  const rank = getPetRank(totalXp);
 
   const handleLesson = (): void => {
     playSound('tap');
@@ -26,31 +27,25 @@ export function MenuView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 bg-app-panel p-3">
       <div className="flex items-center gap-2">
-        <PixelIcon name="heart" className="h-9 w-9 shrink-0" />
+        <PixelIcon name="crown" className="h-9 w-9 shrink-0" />
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-display text-[14px] uppercase leading-none text-app-panel-text">
-            Сытость
+            Ранг
           </span>
-          <div
-            role="progressbar"
-            aria-label="Сытость"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={satietyPercent}
-            className="h-[18px] w-[88%] overflow-hidden border-2 border-app-panel-deep bg-app-satiety-track"
-          >
-            <div
-              className="h-full bg-app-satiety-fill"
-              style={{ width: `${satietyPercent}%` }}
-            />
-          </div>
+          <span className="truncate font-display text-[19px] uppercase leading-none text-app-panel-text">
+            {rank}
+          </span>
         </div>
 
-        <div className="pixel-plate flex h-[72px] w-[72px] shrink-0 flex-col justify-between bg-app-food-plate p-1">
-          <PixelIcon name="strawberry" className="h-11 w-11 self-center" />
-          <span className="self-end font-display text-[15px] leading-none text-app-panel-text">
-            x{food}
+        <div
+          role="img"
+          aria-label={`Ключики: ${keys}`}
+          className="pixel-plate flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-0.5 bg-app-panel-deep p-1"
+        >
+          <PixelIcon name="chest" className="h-10 w-10 self-center" />
+          <span className="font-display text-[15px] leading-none text-app-panel-text">
+            x{keys}
           </span>
         </div>
       </div>
