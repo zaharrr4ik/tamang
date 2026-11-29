@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
+import chestUrl from '@/assets/icons/chest.png';
 import coinUrl from '@/assets/icons/coin.png';
 import keyUrl from '@/assets/icons/key.png';
 import lessBgUrl from '@/assets/icons/less.png';
@@ -213,6 +214,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     const errorCount = Math.max(0, attempts - taskCount);
     const accuracy =
       taskCount > 0 ? Math.round((taskCount / Math.max(attempts, taskCount)) * 100) : 100;
+    // Бонусные уроки (монеты/лут) не дают звёзд: порог зачёта — 70% точности.
+    const isBonusLesson = lesson.kind === 'coins' || lesson.kind === 'loot';
+    const isBonusPassed = accuracy >= 70;
     // Награда, реально выданная store при завершении (0 — если рекорд не улучшен).
     const reward: LessonReward = lastReward ?? {
       stars: 1,
@@ -263,7 +267,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
               />
               <p className="min-w-0 font-app text-xl font-bold leading-snug">
-                Отлично! Урок пройден!
+                {isBonusLesson && !isBonusPassed
+                  ? 'Почти! Нужно от 70% точности.'
+                  : 'Отлично! Урок пройден!'}
               </p>
             </div>
           </div>
@@ -292,58 +298,104 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           {/* «Добыча»: фактические звёзды и начисленные за прохождение награды. */}
           <div className="rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] p-4">
             <h2 className="font-app text-base font-bold text-[#141D1C]">Добыча</h2>
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                <img src={starYellowUrl} alt="" className="h-8 w-8 object-contain" />
-                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
-                  x{reward.stars}
-                </span>
-                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
-                  Звёзды
-                </span>
+            {isBonusLesson ? (
+              // Бонусный урок: одна карточка добычи по центру, без звёзд и ключиков.
+              <div className="mt-3 flex justify-center">
+                <div className="flex w-28 flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                  {lesson.kind === 'coins' ? (
+                    <>
+                      <img src={coinUrl} alt="" className="h-8 w-8 object-contain" />
+                      <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                        +{totalCoins}
+                      </span>
+                      <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                        Монеты
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <img src={chestUrl} alt="" className="h-8 w-8 object-contain" />
+                      <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                        +{reward.xp} XP
+                      </span>
+                      <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                        Сундук
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                <img src={bookUrl} alt="" className="h-8 w-8 object-contain" />
-                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
-                  +{reward.xp}
-                </span>
-                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
-                  Опыт
-                </span>
+            ) : (
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                  <img src={starYellowUrl} alt="" className="h-8 w-8 object-contain" />
+                  <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                    x{reward.stars}
+                  </span>
+                  <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                    Звёзды
+                  </span>
+                </div>
+                <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                  <img src={bookUrl} alt="" className="h-8 w-8 object-contain" />
+                  <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                    +{reward.xp}
+                  </span>
+                  <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                    Опыт
+                  </span>
+                </div>
+                <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                  <img src={coinUrl} alt="" className="h-8 w-8 object-contain" />
+                  <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                    +{totalCoins}
+                  </span>
+                  <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                    Монеты
+                  </span>
+                </div>
+                <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
+                  <img
+                    src={keyUrl}
+                    alt=""
+                    className="pixelated h-8 w-12 object-contain"
+                  />
+                  <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
+                    +{reward.keys}
+                  </span>
+                  <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
+                    Ключики
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                <img src={coinUrl} alt="" className="h-8 w-8 object-contain" />
-                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
-                  +{totalCoins}
-                </span>
-                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
-                  Монеты
-                </span>
-              </div>
-              <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                <img
-                  src={keyUrl}
-                  alt=""
-                  className="pixelated h-8 w-12 object-contain"
-                />
-                <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
-                  +{reward.keys}
-                </span>
-                <span className="mt-0.5 font-app text-[10px] font-semibold uppercase text-[#141D1C]/60">
-                  Ключики
-                </span>
-              </div>
-            </div>
-
-            {!hasReward && (
-              <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
-                Рекорд уже побит — награда выдаётся только за улучшение звёзд.
-              </p>
             )}
-            {reward.bonusCoinsFromKeys > 0 && (
-              <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
-                Включая +{reward.bonusCoinsFromKeys} монет за автообмен лишних ключиков.
-              </p>
+
+            {isBonusLesson ? (
+              <>
+                {isBonusPassed && !hasReward && (
+                  <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                    Награда за эту кувшинку уже получена.
+                  </p>
+                )}
+                {!isBonusPassed && (
+                  <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                    Набери 70% точности, чтобы забрать награду.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                {!hasReward && (
+                  <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                    Рекорд уже побит — награда выдаётся только за улучшение звёзд.
+                  </p>
+                )}
+                {reward.bonusCoinsFromKeys > 0 && (
+                  <p className="mt-3 font-app text-xs font-medium text-[#141D1C]/65">
+                    Включая +{reward.bonusCoinsFromKeys} монет за автообмен лишних ключиков.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </div>

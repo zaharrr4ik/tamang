@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import keyUrl from '@/assets/icons/key.png';
 import lilyActiveUrl from '@/assets/icons/lily-active.png';
 import lilyDefaultUrl from '@/assets/icons/lily-default.png';
 import lilyLockedUrl from '@/assets/icons/lily-locked.png';
@@ -10,7 +11,7 @@ import reedsUrl from '@/assets/icons/reeds.png';
 import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import swampBgUrl from '@/assets/icons/swamp-bg.jpg';
-import { useLessonStore, useUiStore } from '@/store';
+import { useLessonStore, usePetStore, useUiStore } from '@/store';
 
 /** Три звезды над пройденным узлом: заполненные жёлтые и пустые серые. */
 function StarRow({ filled }: { filled: number }) {
@@ -59,6 +60,12 @@ export function SwampMap() {
   const completedLessonIds = useLessonStore((state) => state.completedLessonIds);
   const lessonStars = useLessonStore((state) => state.lessonStars);
   const startLesson = useLessonStore((state) => state.startLesson);
+  const bonusLessons = useLessonStore((state) => state.bonusLessons);
+  const unlockedBonusIds = useLessonStore((state) => state.unlockedBonusIds);
+  const bonusLessonStatus = useLessonStore((state) => state.bonusLessonStatus);
+  const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
+  const keys = usePetStore((state) => state.keys);
+  const [bonusHint, setBonusHint] = useState<{ lessonId: string; text: string } | null>(null);
 
   // Первый непройденный урок — текущий. Если все уроки пройдены, findIndex вернёт -1,
   // и activeIndex становится lessons.length: активного узла нет, все узлы пройдены.
@@ -68,8 +75,8 @@ export function SwampMap() {
   }, [lessons, completedLessonIds]);
 
   // Зигзаг: центры кувшинок по вертикали — 40 + index * 100 (h-20 + gap-y-5),
-  // по горизонтали — getNodeX. У 3-го урока добавляем горизонтальную ветку
-  // от боковой кувшинки «+МОНЕТЫ» (x = 40) до «+ЛУТ» (x = 248).
+  // по горизонтали — getNodeX. Для каждого урока с привязанными бонусными
+  // кувшинками рисуем горизонтальную ветку от левой (x = 40) до правой (x = 248).
   const pathD = useMemo(() => {
     const nodes = lessons
       .map((_, index) => {
@@ -79,9 +86,19 @@ export function SwampMap() {
         return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
       .join(' ');
-    const sideBranch = `M 40 ${40 + 2 * 100} H 248`;
-    return lessons.length > 2 ? `${nodes} ${sideBranch}` : nodes;
-  }, [lessons]);
+    const sideBranches = lessons
+      .map((lesson, index) => ({ lesson, index }))
+      .filter(({ lesson }) =>
+        bonusLessons.some((bonus) => bonus.anchorLessonId === lesson.id),
+      )
+      .map(({ index }) => {
+        const chapterOffset = index > 3 ? 84 : 0;
+        const y = 40 + index * 100 + chapterOffset;
+        return `M 40 ${y} H 248`;
+      })
+      .join(' ');
+    return sideBranches ? `${nodes} ${sideBranches}` : nodes;
+  }, [lessons, bonusLessons]);
 
   const activeNodeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -152,37 +169,131 @@ export function SwampMap() {
                 const isActive = index === activeIndex;
                 const isLocked = index > activeIndex;
                 const isClickable = index <= activeIndex;
+                const attachedBonuses = bonusLessons.filter(
+                  (bonus) => bonus.anchorLessonId === lesson.id,
+                );
 
                 return (
                   <Fragment key={lesson.id}>
                     <div className="relative z-10 flex h-20 w-full items-center justify-center">
-                      {/* Боковые кувшинки-награды у 3-го урока: слева монеты, справа лут */}
-                      {index === 2 && (
-                        <>
-                          <div className="pointer-events-none absolute left-0 top-1/2 flex -translate-y-1/2 flex-col items-center">
-                            <img
-                              src={nodeCoinsUrl}
-                              alt=""
-                              aria-hidden="true"
-                              className="h-20 w-20 object-contain"
-                            />
-                            <span className="mt-1 whitespace-nowrap font-display text-[11px] leading-none text-[#ffe08a]">
-                              +МОНЕТЫ
-                            </span>
+                      {/* Боковые бонусные кувшинки, привязанные к этому уроку:
+                          монеты — слева, лут — справа. */}
+                      {attachedBonuses.map((bonus) => {
+                        const isCoins = bonus.kind === 'coins';
+                        const isBranchCleared = completedLessonIds.includes(lesson.id);
+                        const isUnlocked = unlockedBonusIds.includes(bonus.id);
+                        const keyCost = bonus.keyCost ?? 0;
+
+                        const handleBonusClick = (): void => {
+                          if (!isBranchCleared) {
+                            setBonusHint({ lessonId: bonus.id, text: 'Пройди развилку' });
+                            return;
+                          }
+                          if (!isUnlocked) {
+                            if (keys >= keyCost) {
+                              const ok = unlockBonusLesson(bonus.id, keyCost);
+                              if (ok) {
+                                startLesson(bonus.id);
+                              }
+                            } else {
+                              setBonusHint({
+                                lessonId: bonus.id,
+                                text: `Нужно ${keyCost} кл. (у тебя ${keys})`,
+                              });
+                            }
+                            return;
+                          }
+                          startLesson(bonus.id);
+                        };
+
+                        return (
+                          <div
+                            key={bonus.id}
+                            className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col items-center ${
+                              isCoins ? 'left-0' : 'right-0'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={handleBonusClick}
+                              aria-label={
+                                !isBranchCleared
+                                  ? `${bonus.title}: сначала пройди развилку`
+                                  : !isUnlocked
+                                    ? `${bonus.title}: открыть за ${keyCost} ключиков`
+                                    : `${bonus.title}: начать бонусный урок`
+                              }
+                              className={`relative flex flex-col items-center ${
+                                !isBranchCleared ? 'opacity-60' : ''
+                              }`}
+                            >
+                              {/* Бейдж результата вместо звёзд: ✓ пройдено / ✕ провалено. */}
+                              {bonusLessonStatus[bonus.id] === 'passed' && (
+                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-sm font-black leading-none text-[#3F6B38]">
+                                  ✓
+                                </span>
+                              )}
+                              {bonusLessonStatus[bonus.id] === 'failed' && (
+                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-sm font-black leading-none text-[#8C2D27]">
+                                  ✕
+                                </span>
+                              )}
+
+                              <span className="relative block h-20 w-20">
+                                <img
+                                  src={isCoins ? nodeCoinsUrl : nodeLootUrl}
+                                  alt=""
+                                  aria-hidden="true"
+                                  className="h-20 w-20 object-contain"
+                                />
+                                {!isBranchCleared && (
+                                  <img
+                                    src={lockUrl}
+                                    alt=""
+                                    className="absolute left-1/2 top-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2"
+                                  />
+                                )}
+                              </span>
+
+                              {!isBranchCleared && (
+                                <span className="mt-1 whitespace-nowrap font-display text-[11px] leading-none text-[#f2edb4]">
+                                  {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
+                                </span>
+                              )}
+                              {isBranchCleared && !isUnlocked && (
+                                <span className="mt-1 flex items-center gap-0.5 whitespace-nowrap font-display text-[11px] leading-none text-[#f2edb4]">
+                                  <img
+                                    src={keyUrl}
+                                    alt=""
+                                    className="pixelated h-4 w-6 object-contain"
+                                  />
+                                  <span>{keyCost}</span>
+                                </span>
+                              )}
+                              {isUnlocked && (
+                                <span
+                                  className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
+                                    isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
+                                  }`}
+                                >
+                                  {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Компактная пиксельная плашка-подсказка под нажатой кувшинкой. */}
+                            {bonusHint?.lessonId === bonus.id && (
+                              <span
+                                className={`absolute top-full z-30 mt-2 w-max max-w-[150px] rounded-md border-2 border-[#141D1C] bg-[#EFE1C6] px-1.5 py-1 text-center font-display text-[9px] font-bold leading-tight text-[#141D1C] ${
+                                  isCoins ? 'left-0' : 'right-0'
+                                }`}
+                              >
+                                {bonusHint.text}
+                              </span>
+                            )}
                           </div>
-                          <div className="pointer-events-none absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center">
-                            <img
-                              src={nodeLootUrl}
-                              alt=""
-                              aria-hidden="true"
-                              className="h-20 w-20 object-contain"
-                            />
-                            <span className="mt-1 whitespace-nowrap font-display text-[11px] leading-none text-[#ff9d6e]">
-                              +ЛУТ
-                            </span>
-                          </div>
-                        </>
-                      )}
+                        );
+                      })}
 
                       <button
                         type="button"
