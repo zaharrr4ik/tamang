@@ -319,11 +319,11 @@ export function SwampMap() {
             type="button"
             aria-label="Назад"
             onClick={() => useUiStore.getState().backToMenu()}
-            className="pixel-frame-sm flex h-11 w-11 shrink-0 select-none items-center justify-center bg-[#3f6b38] pb-1 font-display text-2xl leading-none text-[#f2edb4]"
+            className="flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] pb-1 font-display text-2xl leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px]"
           >
             ‹
           </button>
-          <h1 className="pixel-frame min-w-0 flex-1 bg-[#3f6b38] px-3 py-2.5 text-center font-display text-[13px] uppercase leading-none tracking-wide text-[#f2edb4]">
+          <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-[15px] font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
             Глава 1: Приветствия
           </h1>
         </header>
@@ -485,7 +485,7 @@ export function SwampMap() {
                             <img
                               src={lilyDefaultUrl}
                               alt=""
-                              className="h-20 w-20 object-contain"
+                              className="pixelated h-20 w-20 object-contain"
                             />
                           </>
                         )}
@@ -541,7 +541,7 @@ export function SwampMap() {
                     {index === 3 && (
                       <div className="relative z-10 flex h-16 w-full items-center justify-center gap-2">
                         <div className="h-0.5 flex-1 border-t-2 border-dashed border-white/40" />
-                        <span className="pixel-chip bg-app-panel px-2 py-1.5 font-display text-[11px] uppercase text-app-panel-text">
+                        <span className="rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-3 py-1.5 font-app text-xs font-bold leading-none text-[#141D1C]">
                           Глава 2: Путешествия
                         </span>
                         <div className="h-0.5 flex-1 border-t-2 border-dashed border-white/40" />
