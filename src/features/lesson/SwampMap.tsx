@@ -246,7 +246,7 @@ export function SwampMap() {
     const nodes = lessons
       .map((_, index) => {
         const x = getNodeX(index);
-        const chapterOffset = index > 3 ? 84 : 0;
+        const chapterOffset = index > 3 ? 124 : 0;
         const y = 40 + index * 100 + chapterOffset;
         return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
@@ -257,7 +257,7 @@ export function SwampMap() {
         bonusLessons.some((bonus) => bonus.anchorLessonId === lesson.id),
       )
       .map(({ index }) => {
-        const chapterOffset = index > 3 ? 84 : 0;
+        const chapterOffset = index > 3 ? 124 : 0;
         const y = 40 + index * 100 + chapterOffset;
         return `M 40 ${y} H 248`;
       })
@@ -323,7 +323,7 @@ export function SwampMap() {
           >
             ‹
           </button>
-          <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-[15px] font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
+          <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-lg font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
             Глава 1: Приветствия
           </h1>
         </header>
@@ -353,7 +353,7 @@ export function SwampMap() {
               <path
                 d={pathD}
                 fill="none"
-                stroke="white"
+                stroke="#141D1C"
                 strokeWidth="4"
                 strokeDasharray="6,6"
                 strokeLinecap="round"
@@ -485,7 +485,7 @@ export function SwampMap() {
                             <img
                               src={lilyDefaultUrl}
                               alt=""
-                              className="pixelated h-20 w-20 object-contain"
+                              className="pixelated h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain"
                             />
                           </>
                         )}
@@ -539,12 +539,12 @@ export function SwampMap() {
                     </div>
 
                     {index === 3 && (
-                      <div className="relative z-10 flex h-16 w-full items-center justify-center gap-2">
-                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-white/40" />
+                      <div className="relative z-10 mt-6 flex h-20 w-full items-center justify-center gap-2">
+                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
                         <span className="rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-3 py-1.5 font-app text-xs font-bold leading-none text-[#141D1C]">
                           Глава 2: Путешествия
                         </span>
-                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-white/40" />
+                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
                       </div>
                     )}
                   </Fragment>
