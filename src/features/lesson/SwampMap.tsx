@@ -557,10 +557,20 @@ export function SwampMap() {
 
                           <span className="relative block h-20 w-20">
                             <img
-                              src={isCoins ? nodeCoinsUrl : nodeLootUrl}
+                              src={
+                                isBonusPassed
+                                  ? lilyDefaultUrl
+                                  : isCoins
+                                    ? nodeCoinsUrl
+                                    : nodeLootUrl
+                              }
                               alt=""
                               aria-hidden="true"
-                              className="h-20 w-20 object-contain"
+                              className={
+                                isBonusPassed
+                                  ? 'pixelated h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain'
+                                  : 'h-20 w-20 object-contain'
+                              }
                             />
                             {!isBranchCleared && (
                               <img
