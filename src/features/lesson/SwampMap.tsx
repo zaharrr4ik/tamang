@@ -575,7 +575,7 @@ export function SwampMap() {
                                 src={starYellowUrl}
                                 alt=""
                                 aria-hidden="true"
-                                className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 object-contain"
+                                className="pointer-events-none absolute left-1/2 top-[calc(50%-3px)] z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 object-contain"
                               />
                             )}
                           </span>
