@@ -14,7 +14,7 @@ import reedsUrl from '@/assets/icons/reeds.png';
 import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import swampBgUrl from '@/assets/icons/swamp-bg.jpg';
-import { useLessonStore, usePetStore, useUiStore } from '@/store';
+import { useLessonStore, usePetStore, useSettingsStore, useUiStore } from '@/store';
 import type { BonusLessonStatus, Lesson, LessonStars } from '@/types';
 
 /** Три звезды над пройденным узлом: заполненные жёлтые и пустые серые. */
@@ -55,7 +55,8 @@ type RouteItem =
   | { type: 'lesson'; lesson: Lesson; lessonIndex: number }
   | { type: 'chapter'; id: string; title: string };
 
-/** Заголовок второй главы — вставляется перед пятым уроком маршрута. */
+/** Заголовки глав маршрута: первая — по умолчанию, вторая — перед пятым уроком. */
+const CHAPTER_1_TITLE = 'Глава 1: Приветствия';
 const CHAPTER_2_TITLE = 'Глава 2: Путешествия';
 
 /** Горизонтальное выравнивание окошка: к левому краю, по центру или к правому. */
@@ -244,6 +245,7 @@ export function SwampMap() {
   const bonusLessonStatus = useLessonStore((state) => state.bonusLessonStatus);
   const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
   const keys = usePetStore((state) => state.keys);
+  const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
 
@@ -258,6 +260,13 @@ export function SwampMap() {
     const found = lessons.findIndex((lesson) => !completedLessonIds.includes(lesson.id));
     return found === -1 ? lessons.length : found;
   }, [lessons, completedLessonIds]);
+
+  // Название главы в шапке: по умолчанию — глава активного урока.
+  const [chapterTitle, setChapterTitle] = useState(() =>
+    activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE,
+  );
+  // Слоты плашек глав: по их позиции относительно шапки понимаем, какая глава на экране.
+  const chapterSlotsRef = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Измеряем доступную высоту области под шапкой карты.
   useLayoutEffect(() => {
@@ -338,6 +347,29 @@ export function SwampMap() {
     activeNodeRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
   }, []);
 
+  // Название главы в шапке меняется по скроллу: как только слот 2-й главы
+  // доходит до зоны под шапкой — показываем «Глава 2», при прокрутке вверх возвращаем первую.
+  useEffect(() => {
+    const updateChapterTitle = (): void => {
+      const chapterSlot = chapterSlotsRef.current['chapter-2'];
+      if (!chapterSlot || lessons.length <= 4) {
+        setChapterTitle(activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+        return;
+      }
+      const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0;
+      const chapterTop = chapterSlot.getBoundingClientRect().top;
+      setChapterTitle(chapterTop <= headerBottom + 8 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+    };
+    updateChapterTitle();
+    const scrollEl = scrollRef.current;
+    scrollEl?.addEventListener('scroll', updateChapterTitle, { passive: true });
+    window.addEventListener('resize', updateChapterTitle);
+    return () => {
+      scrollEl?.removeEventListener('scroll', updateChapterTitle);
+      window.removeEventListener('resize', updateChapterTitle);
+    };
+  }, [activeIndex, lessons]);
+
   /** Запуск урока из мини-окошка: при необходимости сначала докупаем бонусную кувшинку. */
   const handleStartSelected = (): void => {
     if (!selectedNode) {
@@ -367,7 +399,7 @@ export function SwampMap() {
       aria-label="Карта главы"
     >
       <div
-        className="relative min-h-full w-full bg-cover bg-center bg-repeat-y pb-10"
+        className="relative min-h-full w-full bg-[length:100%_auto] bg-top bg-repeat-y pb-10"
         style={{ backgroundImage: `url(${swampBgUrl})` }}
       >
         {/* Прозрачный оверлей на весь экран: клик по фону закрывает мини-окошко.
@@ -394,7 +426,7 @@ export function SwampMap() {
             ‹
           </button>
           <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-lg font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
-            Глава 1: Приветствия
+            {chapterTitle}
           </h1>
         </header>
 
@@ -434,18 +466,23 @@ export function SwampMap() {
             </svg>
 
             {routeItems.map((item, slotIndex) => {
-              // Плашка главы: непрозрачная пиксельная плашка ровно по центру контейнера,
-              // пунктирный путь аккуратно входит в неё сверху и выходит снизу.
+              // Плашка главы: горизонтальный чёрный пунктир по всей ширине контейнера,
+              // непрозрачная плашка в стиле карточек урока перекрывает и вертикальный путь.
               if (item.type === 'chapter') {
                 return (
                   <div
                     key={item.id}
-                    className="absolute inset-x-0 z-10 h-20"
+                    ref={(el) => {
+                      chapterSlotsRef.current[item.id] = el;
+                    }}
+                    className="absolute inset-x-0 z-10 flex h-20 w-full items-center"
                     style={{ top: slotIndex * stepY }}
                   >
-                    <span className="pixel-chip absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-[#2f6b5c] px-3 py-1.5 font-display text-[11px] uppercase text-[#f2edb4]">
+                    <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
+                    <span className="relative z-10 whitespace-nowrap rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-4 py-2 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
                       {item.title}
                     </span>
+                    <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
                   </div>
                 );
               }
@@ -527,12 +564,8 @@ export function SwampMap() {
                             )}
                           </span>
 
-                          {/* Штатная подпись под кувшинкой: всегда только тип награды. */}
-                          <span
-                            className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
-                              isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
-                            }`}
-                          >
+                          {/* Подпись под кувшинкой — компактная плашка крем-брюле в стиле урока. */}
+                          <span className="mt-1 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-[11px] font-bold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]">
                             {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
                           </span>
                         </button>
@@ -542,7 +575,12 @@ export function SwampMap() {
 
                   <button
                     type="button"
-                    ref={isActive ? activeNodeRef : undefined}
+                    ref={
+                      isActive ||
+                      (activeIndex === lessons.length && lessonIndex === lessons.length - 1)
+                        ? activeNodeRef
+                        : undefined
+                    }
                     disabled={!isClickable}
                     onClick={
                       isClickable
@@ -585,11 +623,14 @@ export function SwampMap() {
                           alt=""
                           className="h-20 w-20 object-contain"
                         />
-                        {/* Лягушка — готовый спрайт питомца: масштаб 3 (84×48 px). */}
-                        <div className="pointer-events-none absolute inset-0 flex -translate-y-2 items-center justify-center">
+                        {/* Лягушка — готовый спрайт питомца: масштаб 3 (84×48 px).
+                            На активной кувшинке сидит выше и покачивается при включённых анимациях. */}
+                        <div className="pointer-events-none absolute inset-0 flex -translate-y-5 items-center justify-center">
                           <div
                             aria-hidden="true"
-                            className="sprite-frame pixelated"
+                            className={`sprite-frame pixelated ${
+                              animationsEnabled ? 'animate-pixel-bob' : ''
+                            }`}
                             style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3)}
                           />
                         </div>
