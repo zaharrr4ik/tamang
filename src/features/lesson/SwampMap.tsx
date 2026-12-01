@@ -22,7 +22,7 @@ function StarRow({ filled }: { filled: number }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -top-3 left-1/2 flex w-max -translate-x-[48%] items-end gap-1"
+      className="pointer-events-none absolute -top-3 left-1/2 z-10 flex w-max -translate-x-[48%] items-end gap-1"
     >
       {[0, 1, 2].map((index) => (
         <img
@@ -575,7 +575,7 @@ export function SwampMap() {
                                 src={starYellowUrl}
                                 alt=""
                                 aria-hidden="true"
-                                className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-16 w-16 -translate-x-1/2 -translate-y-1/2 object-contain"
+                                className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 object-contain"
                               />
                             )}
                           </span>
@@ -629,7 +629,7 @@ export function SwampMap() {
                         <img
                           src={lilyDefaultUrl}
                           alt=""
-                          className="pixelated h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain"
+                          className="pixelated relative z-0 h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain"
                         />
                       </>
                     )}
