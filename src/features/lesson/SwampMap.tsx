@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
@@ -22,14 +22,16 @@ function StarRow({ filled }: { filled: number }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -top-4 left-1/2 flex w-max -translate-x-[55%] items-end gap-1"
+      className="pointer-events-none absolute -top-3 left-1/2 flex w-max -translate-x-[48%] items-end gap-1"
     >
       {[0, 1, 2].map((index) => (
         <img
           key={index}
           src={index < filled ? starYellowUrl : starGrayUrl}
           alt=""
-          className="h-5 w-5 shrink-0 object-contain"
+          className={`h-5 w-5 shrink-0 object-contain ${
+            index === 1 ? 'translate-y-0' : 'translate-y-[2.5px]'
+          }`}
         />
       ))}
     </div>
@@ -341,25 +343,33 @@ export function SwampMap() {
   }, [routeItems, stepY, bonusLessons]);
 
   const activeNodeRef = useRef<HTMLButtonElement | null>(null);
+  // Автоскролл к активной кувшинке выполняется один раз при открытии карты.
+  const didAutoScrollRef = useRef(false);
 
-  // При открытии карты сразу показываем текущий урок, не дожидаясь скролла пользователя.
-  useEffect(() => {
-    activeNodeRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
-  }, []);
+  // Название главы в шапке жёстко привязано к разделителю «Глава 2: Путешествия»:
+  // как только его верх доходит до нижней границы шапки (top <= 88) — вторая глава,
+  // при прокрутке выше — снова первая.
+  const updateChapterTitle = useCallback((): void => {
+    const chapterSlot = chapterSlotsRef.current['chapter-2'];
+    if (!chapterSlot || lessons.length <= 4) {
+      setChapterTitle(activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+      return;
+    }
+    const chapterTop = chapterSlot.getBoundingClientRect().top;
+    setChapterTitle(chapterTop <= 88 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+  }, [activeIndex, lessons.length]);
 
-  // Название главы в шапке меняется по скроллу: как только слот 2-й главы
-  // доходит до зоны под шапкой — показываем «Глава 2», при прокрутке вверх возвращаем первую.
+  // При открытии карты сразу показываем текущий урок и синхронизируем шапку с разделителем.
   useEffect(() => {
-    const updateChapterTitle = (): void => {
-      const chapterSlot = chapterSlotsRef.current['chapter-2'];
-      if (!chapterSlot || lessons.length <= 4) {
-        setChapterTitle(activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
-        return;
-      }
-      const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0;
-      const chapterTop = chapterSlot.getBoundingClientRect().top;
-      setChapterTitle(chapterTop <= headerBottom + 8 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
-    };
+    if (!didAutoScrollRef.current) {
+      didAutoScrollRef.current = true;
+      activeNodeRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
+    }
+    updateChapterTitle();
+  }, [updateChapterTitle]);
+
+  // Смена названия главы при скролле контейнера карты.
+  useEffect(() => {
     updateChapterTitle();
     const scrollEl = scrollRef.current;
     scrollEl?.addEventListener('scroll', updateChapterTitle, { passive: true });
@@ -368,7 +378,7 @@ export function SwampMap() {
       scrollEl?.removeEventListener('scroll', updateChapterTitle);
       window.removeEventListener('resize', updateChapterTitle);
     };
-  }, [activeIndex, lessons]);
+  }, [updateChapterTitle]);
 
   /** Запуск урока из мини-окошка: при необходимости сначала докупаем бонусную кувшинку. */
   const handleStartSelected = (): void => {
@@ -514,6 +524,7 @@ export function SwampMap() {
                   {attachedBonuses.map((bonus) => {
                     const isCoins = bonus.kind === 'coins';
                     const isBranchCleared = completedLessonIds.includes(lesson.id);
+                    const isBonusPassed = bonusLessonStatus[bonus.id] === 'passed';
 
                     return (
                       <div
@@ -536,12 +547,8 @@ export function SwampMap() {
                             !isBranchCleared ? 'opacity-60' : ''
                           }`}
                         >
-                          {/* Бейдж результата вместо звёзд: ✓ пройдено / ✕ провалено. */}
-                          {bonusLessonStatus[bonus.id] === 'passed' && (
-                            <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-lg font-black leading-none text-[#3F6B38]">
-                              ✓
-                            </span>
-                          )}
+                          {/* Бейдж результата вместо звёзд: ✕ провалено. Пройденную
+                              бонусную кувшинку венчает большая жёлтая звезда. */}
                           {bonusLessonStatus[bonus.id] === 'failed' && (
                             <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-lg font-black leading-none text-[#8C2D27]">
                               ✕
@@ -562,12 +569,24 @@ export function SwampMap() {
                                 className="absolute left-1/2 top-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2"
                               />
                             )}
+                            {/* Пройденный бонус: большая жёлтая звезда по центру кувшинки. */}
+                            {isBonusPassed && (
+                              <img
+                                src={starYellowUrl}
+                                alt=""
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-16 w-16 -translate-x-1/2 -translate-y-1/2 object-contain"
+                              />
+                            )}
                           </span>
 
-                          {/* Подпись под кувшинкой — компактная плашка крем-брюле в стиле урока. */}
-                          <span className="mt-1 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-[11px] font-bold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]">
-                            {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
-                          </span>
+                          {/* Подпись под кувшинкой — компактная плашка крем-брюле в стиле урока.
+                              У пройденного бонуса награда уже получена, поэтому плашка скрыта. */}
+                          {!isBonusPassed && (
+                            <span className="relative z-10 -mt-1.5 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-[11px] font-bold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]">
+                              {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
+                            </span>
+                          )}
                         </button>
                       </div>
                     );
