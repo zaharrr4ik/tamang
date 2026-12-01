@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
@@ -46,6 +46,17 @@ interface SelectedNode {
   /** Бонусная кувшинка ещё не открыта, пока не пройдена развилка. */
   isPathLocked: boolean;
 }
+
+/**
+ * Элемент единого вертикального маршрута карты: кувшинка урока или плашка главы.
+ * Плашка главы вставляется в общий список, чтобы шаг пути был равномерным.
+ */
+type RouteItem =
+  | { type: 'lesson'; lesson: Lesson; lessonIndex: number }
+  | { type: 'chapter'; id: string; title: string };
+
+/** Заголовок второй главы — вставляется перед пятым уроком маршрута. */
+const CHAPTER_2_TITLE = 'Глава 2: Путешествия';
 
 /** Горизонтальное выравнивание окошка: к левому краю, по центру или к правому. */
 const NODE_ANCHOR_CLASS: Record<NodeAnchorX, string> = {
@@ -218,7 +229,11 @@ function getNodeAnchorX(index: number): NodeAnchorX {
   return x === 104 ? 'left' : 'right';
 }
 
-/** Карта болота: змейка узлов по прогрессу + боковые награды у 3-го урока. */
+/**
+ * Карта болота: единый вертикальный ритм кувшинок и плашки главы.
+ * Все узлы маршрута лежат в плоском списке routeItems и позиционируются
+ * абсолютно с одинаковым шагом stepY, а путь-<svg> проходит через их центры.
+ */
 export function SwampMap() {
   const lessons = useLessonStore((state) => state.lessons);
   const completedLessonIds = useLessonStore((state) => state.completedLessonIds);
@@ -232,6 +247,11 @@ export function SwampMap() {
   // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  // Доступная под шапкой высота карты; из неё считается равномерный шаг по Y.
+  const [availableHeight, setAvailableHeight] = useState(600);
+
   // Первый непройденный урок — текущий. Если все уроки пройдены, findIndex вернёт -1,
   // и activeIndex становится lessons.length: активного узла нет, все узлы пройдены.
   const activeIndex = useMemo(() => {
@@ -239,31 +259,77 @@ export function SwampMap() {
     return found === -1 ? lessons.length : found;
   }, [lessons, completedLessonIds]);
 
-  // Зигзаг: центры кувшинок по вертикали — 40 + index * 100 (h-20 + gap-y-5),
-  // по горизонтали — getNodeX. Для каждого урока с привязанными бонусными
-  // кувшинками рисуем горизонтальную ветку от левой (x = 40) до правой (x = 248).
+  // Измеряем доступную высоту области под шапкой карты.
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      const scrollEl = scrollRef.current;
+      if (!scrollEl) {
+        return;
+      }
+      const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 0;
+      // pt-10 (40px) + pb-8 (32px) у контейнера карты.
+      const verticalPadding = 40 + 32;
+      setAvailableHeight(Math.max(240, scrollEl.clientHeight - headerHeight - verticalPadding));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (scrollRef.current) {
+      observer.observe(scrollRef.current);
+    }
+    if (headerRef.current) {
+      observer.observe(headerRef.current);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  // Единый плоский список маршрута: уроки + плашка главы перед 5-м уроком (index === 4).
+  const routeItems = useMemo<RouteItem[]>(() => {
+    const items: RouteItem[] = [];
+    lessons.forEach((lesson, lessonIndex) => {
+      if (lessonIndex === 4) {
+        items.push({ type: 'chapter', id: 'chapter-2', title: CHAPTER_2_TITLE });
+      }
+      items.push({ type: 'lesson', lesson, lessonIndex });
+    });
+    return items;
+  }, [lessons]);
+
+  // Равномерный шаг по вертикали из доступной высоты карты.
+  const rawStep =
+    routeItems.length > 1 ? availableHeight / (routeItems.length - 1) : 120;
+  const stepY = Math.round(Math.min(220, Math.max(100, rawStep)));
+  const totalHeight = 80 + Math.max(0, routeItems.length - 1) * stepY;
+
+  // Непрерывный путь через центры всех узлов (кувшинки и плашка главы) + ветки наград.
   const pathD = useMemo(() => {
-    const nodes = lessons
-      .map((_, index) => {
-        const x = getNodeX(index);
-        const chapterOffset = index > 3 ? 124 : 0;
-        const y = 40 + index * 100 + chapterOffset;
-        return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
+    const nodes = routeItems
+      .map((item, slotIndex) => {
+        const x = item.type === 'lesson' ? getNodeX(item.lessonIndex) : 144;
+        const y = 40 + slotIndex * stepY;
+        return `${slotIndex === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
       .join(' ');
-    const sideBranches = lessons
-      .map((lesson, index) => ({ lesson, index }))
-      .filter(({ lesson }) =>
-        bonusLessons.some((bonus) => bonus.anchorLessonId === lesson.id),
-      )
-      .map(({ index }) => {
-        const chapterOffset = index > 3 ? 124 : 0;
-        const y = 40 + index * 100 + chapterOffset;
-        return `M 40 ${y} H 248`;
-      })
-      .join(' ');
-    return sideBranches ? `${nodes} ${sideBranches}` : nodes;
-  }, [lessons, bonusLessons]);
+
+    const sideBranches: string[] = [];
+    routeItems.forEach((item, slotIndex) => {
+      if (item.type !== 'lesson') {
+        return;
+      }
+      const hasAttachedBonus = bonusLessons.some(
+        (bonus) => bonus.anchorLessonId === item.lesson.id,
+      );
+      if (hasAttachedBonus) {
+        const y = 40 + slotIndex * stepY;
+        sideBranches.push(`M 40 ${y} H 248`);
+      }
+    });
+
+    return sideBranches.length > 0 ? `${nodes} ${sideBranches.join(' ')}` : nodes;
+  }, [routeItems, stepY, bonusLessons]);
 
   const activeNodeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -296,6 +362,7 @@ export function SwampMap() {
 
   return (
     <div
+      ref={scrollRef}
       className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
       aria-label="Карта главы"
     >
@@ -314,7 +381,10 @@ export function SwampMap() {
         )}
 
         {/* Шапка: назад + название главы в пиксельной рамке */}
-        <header className="sticky top-0 z-20 flex items-center gap-2 px-3 pb-2 pt-3">
+        <header
+          ref={headerRef}
+          className="sticky top-0 z-20 flex items-center gap-2 px-3 pb-2 pt-3"
+        >
           <button
             type="button"
             aria-label="Назад"
@@ -344,8 +414,11 @@ export function SwampMap() {
             className="pointer-events-none absolute bottom-6 right-0 z-0 h-24 w-auto -scale-x-100 opacity-90"
           />
 
-          <div className="relative mx-auto w-72">
-            {/* Белая пунктирная змейка по центрам кувшинок + ветка наград у 3-го урока */}
+          <div
+            className="relative mx-auto w-72"
+            style={{ height: totalHeight }}
+          >
+            {/* Белая пунктирная змейка через центры всех узлов + ветка наград у 3-го урока */}
             <svg
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0 h-full w-full"
@@ -360,197 +433,199 @@ export function SwampMap() {
               />
             </svg>
 
-            <div className="relative flex flex-col items-center gap-y-5">
-              {lessons.map((lesson, index) => {
-                const isCompleted = index < activeIndex;
-                const isActive = index === activeIndex;
-                const isLocked = index > activeIndex;
-                const isClickable = index <= activeIndex;
-                const attachedBonuses = bonusLessons.filter(
-                  (bonus) => bonus.anchorLessonId === lesson.id,
-                );
-                // Мини-окошко открыто для этого урока или одной из его бонусных кувшинок.
-                const isSelectedHere =
-                  selectedNode !== null &&
-                  (selectedNode.lesson.id === lesson.id ||
-                    attachedBonuses.some((bonus) => bonus.id === selectedNode.lesson.id));
-
+            {routeItems.map((item, slotIndex) => {
+              // Плашка главы: непрозрачная пиксельная плашка ровно по центру контейнера,
+              // пунктирный путь аккуратно входит в неё сверху и выходит снизу.
+              if (item.type === 'chapter') {
                 return (
-                  <Fragment key={lesson.id}>
-                    <div
-                      className={`relative flex h-20 w-full items-center justify-center ${
-                        isSelectedHere ? 'z-30' : 'z-10'
-                      }`}
-                    >
-                      {/* Боковые бонусные кувшинки, привязанные к этому уроку:
-                          монеты — слева, лут — справа. */}
-                      {attachedBonuses.map((bonus) => {
-                        const isCoins = bonus.kind === 'coins';
-                        const isBranchCleared = completedLessonIds.includes(lesson.id);
+                  <div
+                    key={item.id}
+                    className="absolute inset-x-0 z-10 h-20"
+                    style={{ top: slotIndex * stepY }}
+                  >
+                    <span className="pixel-chip absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-[#2f6b5c] px-3 py-1.5 font-display text-[11px] uppercase text-[#f2edb4]">
+                      {item.title}
+                    </span>
+                  </div>
+                );
+              }
 
-                        return (
-                          <div
-                            key={bonus.id}
-                            className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col items-center ${
-                              isCoins ? 'left-0' : 'right-0'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSelectedNode({
-                                  lesson: bonus,
-                                  anchorX: isCoins ? 'left' : 'right',
-                                  isPathLocked: !isBranchCleared,
-                                })
-                              }
-                              aria-label={`${bonus.title}: открыть превью урока`}
-                              className={`relative flex flex-col items-center ${
-                                !isBranchCleared ? 'opacity-60' : ''
-                              }`}
-                            >
-                              {/* Бейдж результата вместо звёзд: ✓ пройдено / ✕ провалено. */}
-                              {bonusLessonStatus[bonus.id] === 'passed' && (
-                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-lg font-black leading-none text-[#3F6B38]">
-                                  ✓
-                                </span>
-                              )}
-                              {bonusLessonStatus[bonus.id] === 'failed' && (
-                                <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-lg font-black leading-none text-[#8C2D27]">
-                                  ✕
-                                </span>
-                              )}
+              const { lesson, lessonIndex } = item;
+              const isCompleted = lessonIndex < activeIndex;
+              const isActive = lessonIndex === activeIndex;
+              const isLocked = lessonIndex > activeIndex;
+              const isClickable = lessonIndex <= activeIndex;
+              const attachedBonuses = bonusLessons.filter(
+                (bonus) => bonus.anchorLessonId === lesson.id,
+              );
+              // Мини-окошко открыто для этого урока или одной из его бонусных кувшинок.
+              const isSelectedHere =
+                selectedNode !== null &&
+                (selectedNode.lesson.id === lesson.id ||
+                  attachedBonuses.some((bonus) => bonus.id === selectedNode.lesson.id));
 
-                              <span className="relative block h-20 w-20">
-                                <img
-                                  src={isCoins ? nodeCoinsUrl : nodeLootUrl}
-                                  alt=""
-                                  aria-hidden="true"
-                                  className="h-20 w-20 object-contain"
-                                />
-                                {!isBranchCleared && (
-                                  <img
-                                    src={lockUrl}
-                                    alt=""
-                                    className="absolute left-1/2 top-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2"
-                                  />
-                                )}
-                              </span>
+              return (
+                <div
+                  key={lesson.id}
+                  className={`absolute inset-x-0 flex h-20 items-center justify-center ${
+                    isSelectedHere ? 'z-30' : 'z-10'
+                  }`}
+                  style={{ top: slotIndex * stepY }}
+                >
+                  {/* Боковые бонусные кувшинки, привязанные к этому уроку:
+                      монеты — слева, лут — справа. */}
+                  {attachedBonuses.map((bonus) => {
+                    const isCoins = bonus.kind === 'coins';
+                    const isBranchCleared = completedLessonIds.includes(lesson.id);
 
-                              {/* Штатная подпись под кувшинкой: всегда только тип награды. */}
-                              <span
-                                className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
-                                  isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
-                                }`}
-                              >
-                                {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
-                              </span>
-                            </button>
-
-                            {/* Мини-окошко рендерится на уровне строки ниже — чтобы
-                                прибить его к границам контейнера w-72, а не кувшинки. */}
-                          </div>
-                        );
-                      })}
-
-                      <button
-                        type="button"
-                        ref={isActive ? activeNodeRef : undefined}
-                        disabled={!isClickable}
-                        onClick={
-                          isClickable
-                            ? () =>
-                                setSelectedNode({
-                                  lesson,
-                                  anchorX: getNodeAnchorX(index),
-                                  isPathLocked: false,
-                                })
-                            : undefined
-                        }
-                        aria-label={
-                          isCompleted
-                            ? `${lesson.title}: пройден`
-                            : isActive
-                              ? `${lesson.title}: текущий урок`
-                              : `${lesson.title}: урок заблокирован`
-                        }
-                        className={`relative h-20 w-20 shrink-0 ${getNodeOffsetClass(index)} ${
-                          isClickable ? 'cursor-pointer' : ''
+                    return (
+                      <div
+                        key={bonus.id}
+                        className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col items-center ${
+                          isCoins ? 'left-0' : 'right-0'
                         }`}
                       >
-                        {/* Пройденный урок: кувшинка и столько звёзд, сколько заработано. */}
-                        {isCompleted && (
-                          <>
-                            <StarRow filled={lessonStars[lesson.id] ?? 0} />
-                            <img
-                              src={lilyDefaultUrl}
-                              alt=""
-                              className="pixelated h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain"
-                            />
-                          </>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedNode({
+                              lesson: bonus,
+                              anchorX: isCoins ? 'left' : 'right',
+                              isPathLocked: !isBranchCleared,
+                            })
+                          }
+                          aria-label={`${bonus.title}: открыть превью урока`}
+                          className={`relative flex flex-col items-center ${
+                            !isBranchCleared ? 'opacity-60' : ''
+                          }`}
+                        >
+                          {/* Бейдж результата вместо звёзд: ✓ пройдено / ✕ провалено. */}
+                          {bonusLessonStatus[bonus.id] === 'passed' && (
+                            <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#B4E391] px-1 font-display text-lg font-black leading-none text-[#3F6B38]">
+                              ✓
+                            </span>
+                          )}
+                          {bonusLessonStatus[bonus.id] === 'failed' && (
+                            <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-lg font-black leading-none text-[#8C2D27]">
+                              ✕
+                            </span>
+                          )}
 
-                        {/* Текущий урок: активная кувшинка, лягушка строго по центру */}
-                        {isActive && (
-                          <>
+                          <span className="relative block h-20 w-20">
                             <img
-                              src={lilyActiveUrl}
+                              src={isCoins ? nodeCoinsUrl : nodeLootUrl}
                               alt=""
+                              aria-hidden="true"
                               className="h-20 w-20 object-contain"
                             />
-                            {/* Лягушка — готовый спрайт питомца: масштаб 3 (84×48 px). */}
-                            <div className="pointer-events-none absolute inset-0 flex -translate-y-2 items-center justify-center">
-                              <div
-                                aria-hidden="true"
-                                className="sprite-frame pixelated"
-                                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3)}
+                            {!isBranchCleared && (
+                              <img
+                                src={lockUrl}
+                                alt=""
+                                className="absolute left-1/2 top-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2"
                               />
-                            </div>
-                          </>
-                        )}
+                            )}
+                          </span>
 
-                        {/* Заблокированный урок: закрытая кувшинка и замок по центру */}
-                        {isLocked && (
-                          <>
-                            <img src={lilyLockedUrl} alt="" className="h-20 w-20 object-contain" />
-                            <img
-                              src={lockUrl}
-                              alt=""
-                              className="absolute left-1/2 top-1/2 h-12 w-auto -translate-x-1/2 -translate-y-1/2"
-                            />
-                          </>
-                        )}
-                      </button>
-
-                      {/* Мини-окошко-превью: открывается по клику на основную кувшинку
-                          или на одну из её боковых (coins / loot). */}
-                      {isSelectedHere && selectedNode !== null && (
-                        <LessonPreviewPopover
-                          node={selectedNode}
-                          isBottomRow={index >= lessons.length - 1}
-                          stars={lessonStars[selectedNode.lesson.id]}
-                          bonusStatus={bonusLessonStatus[selectedNode.lesson.id]}
-                          isUnlocked={unlockedBonusIds.includes(selectedNode.lesson.id)}
-                          keys={keys}
-                          onClose={() => setSelectedNode(null)}
-                          onStart={handleStartSelected}
-                        />
-                      )}
-                    </div>
-
-                    {index === 3 && (
-                      <div className="relative z-10 mt-6 flex h-20 w-full items-center justify-center gap-2">
-                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
-                        <span className="rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-3 py-1.5 font-app text-xs font-bold leading-none text-[#141D1C]">
-                          Глава 2: Путешествия
-                        </span>
-                        <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
+                          {/* Штатная подпись под кувшинкой: всегда только тип награды. */}
+                          <span
+                            className={`mt-1 whitespace-nowrap font-display text-[11px] leading-none ${
+                              isCoins ? 'text-[#ffe08a]' : 'text-[#ff9d6e]'
+                            }`}
+                          >
+                            {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
+                          </span>
+                        </button>
                       </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    ref={isActive ? activeNodeRef : undefined}
+                    disabled={!isClickable}
+                    onClick={
+                      isClickable
+                        ? () =>
+                            setSelectedNode({
+                              lesson,
+                              anchorX: getNodeAnchorX(lessonIndex),
+                              isPathLocked: false,
+                            })
+                        : undefined
+                    }
+                    aria-label={
+                      isCompleted
+                        ? `${lesson.title}: пройден`
+                        : isActive
+                          ? `${lesson.title}: текущий урок`
+                          : `${lesson.title}: урок заблокирован`
+                    }
+                    className={`relative h-20 w-20 shrink-0 ${getNodeOffsetClass(lessonIndex)} ${
+                      isClickable ? 'cursor-pointer' : ''
+                    }`}
+                  >
+                    {/* Пройденный урок: кувшинка и столько звёзд, сколько заработано. */}
+                    {isCompleted && (
+                      <>
+                        <StarRow filled={lessonStars[lesson.id] ?? 0} />
+                        <img
+                          src={lilyDefaultUrl}
+                          alt=""
+                          className="pixelated h-24 w-24 max-w-none -translate-x-2 -translate-y-2 object-contain"
+                        />
+                      </>
                     )}
-                  </Fragment>
-                );
-              })}
-            </div>
+
+                    {/* Текущий урок: активная кувшинка, лягушка строго по центру */}
+                    {isActive && (
+                      <>
+                        <img
+                          src={lilyActiveUrl}
+                          alt=""
+                          className="h-20 w-20 object-contain"
+                        />
+                        {/* Лягушка — готовый спрайт питомца: масштаб 3 (84×48 px). */}
+                        <div className="pointer-events-none absolute inset-0 flex -translate-y-2 items-center justify-center">
+                          <div
+                            aria-hidden="true"
+                            className="sprite-frame pixelated"
+                            style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3)}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* Заблокированный урок: закрытая кувшинка и замок по центру */}
+                    {isLocked && (
+                      <>
+                        <img src={lilyLockedUrl} alt="" className="h-20 w-20 object-contain" />
+                        <img
+                          src={lockUrl}
+                          alt=""
+                          className="absolute left-1/2 top-1/2 h-12 w-auto -translate-x-1/2 -translate-y-1/2"
+                        />
+                      </>
+                    )}
+                  </button>
+
+                  {/* Мини-окошко-превью: открывается по клику на основную кувшинку
+                      или на одну из её боковых (coins / loot). */}
+                  {isSelectedHere && selectedNode !== null && (
+                    <LessonPreviewPopover
+                      node={selectedNode}
+                      isBottomRow={slotIndex >= routeItems.length - 2}
+                      stars={lessonStars[selectedNode.lesson.id]}
+                      bonusStatus={bonusLessonStatus[selectedNode.lesson.id]}
+                      isUnlocked={unlockedBonusIds.includes(selectedNode.lesson.id)}
+                      keys={keys}
+                      onClose={() => setSelectedNode(null)}
+                      onStart={handleStartSelected}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
