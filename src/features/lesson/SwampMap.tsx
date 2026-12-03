@@ -547,8 +547,8 @@ export function SwampMap() {
                             !isBranchCleared ? 'opacity-60' : ''
                           }`}
                         >
-                          {/* Бейдж результата вместо звёзд: ✕ провалено. Пройденную
-                              бонусную кувшинку венчает большая жёлтая звезда. */}
+                          {/* Бейдж результата: ✕ провалено. У пройденной бонусной
+                              кувшинки над спрайтом висит стандартная строка звёзд. */}
                           {bonusLessonStatus[bonus.id] === 'failed' && (
                             <span className="pointer-events-none absolute -top-4 left-1/2 z-20 flex h-9 min-w-9 -translate-x-1/2 items-center justify-center rounded-md border-2 border-[#141D1C] bg-[#F29E93] px-1 font-display text-lg font-black leading-none text-[#8C2D27]">
                               ✕
@@ -556,6 +556,9 @@ export function SwampMap() {
                           )}
 
                           <span className="relative block h-20 w-20">
+                            {/* Пройденный бонус: стандартная строка звёзд над кувшинкой,
+                                как у пройденных основных уроков. */}
+                            {isBonusPassed && <StarRow filled={3} />}
                             <img
                               src={
                                 isBonusPassed
@@ -579,24 +582,13 @@ export function SwampMap() {
                                 className="absolute left-1/2 top-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2"
                               />
                             )}
-                            {/* Пройденный бонус: большая жёлтая звезда по центру кувшинки. */}
-                            {isBonusPassed && (
-                              <img
-                                src={starYellowUrl}
-                                alt=""
-                                aria-hidden="true"
-                                className="pointer-events-none absolute left-1/2 top-[calc(50%-3px)] z-10 h-10 w-10 -translate-x-1/2 -translate-y-1/2 object-contain"
-                              />
-                            )}
                           </span>
 
                           {/* Подпись под кувшинкой — компактная плашка крем-брюле в стиле урока.
-                              У пройденного бонуса награда уже получена, поэтому плашка скрыта. */}
-                          {!isBonusPassed && (
-                            <span className="relative z-10 -mt-1.5 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-[11px] font-bold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]">
-                              {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
-                            </span>
-                          )}
+                              Плашка видна всегда, в том числе после прохождения бонуса. */}
+                          <span className="relative z-10 -mt-1.5 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-[11px] font-bold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]">
+                            {isCoins ? '+МОНЕТЫ' : '+ЛУТ'}
+                          </span>
                         </button>
                       </div>
                     );
