@@ -214,6 +214,23 @@ function getNodeX(index: number): 104 | 144 | 184 {
   return isLeft ? 104 : 184;
 }
 
+/** Ширина контейнера маршрута: w-72 = 288px. */
+const MAP_WIDTH_PX = 288;
+
+/**
+ * Боковой вынос бонусных кувшинок к краям контейнера (-left-3 / -right-3).
+ * Колонка бонуса имеет фиксированную ширину 80px, поэтому её центр смещается
+ * на BONUS_EDGE_SHIFT_PX наружу, а подпись остаётся в поле px-4 родителя и
+ * не обрезается на мобильной ширине.
+ */
+const BONUS_EDGE_SHIFT_PX = 12;
+const BONUS_LILY_SIZE_PX = 80;
+/** Центр левой бонусной кувшинки в координатах контейнера: -12 + 80 / 2 = 28. */
+const BONUS_LEFT_CENTER_X = BONUS_LILY_SIZE_PX / 2 - BONUS_EDGE_SHIFT_PX;
+/** Центр правой бонусной кувшинки: 288 + 12 - 80 / 2 = 260. */
+const BONUS_RIGHT_CENTER_X =
+  MAP_WIDTH_PX + BONUS_EDGE_SHIFT_PX - BONUS_LILY_SIZE_PX / 2;
+
 /** Tailwind-смещение узла, совпадающее с его X-координатой из getNodeX. */
 function getNodeOffsetClass(index: number): string {
   const x = getNodeX(index);
@@ -235,7 +252,8 @@ function getNodeAnchorX(index: number): NodeAnchorX {
 /**
  * Карта болота: единый вертикальный ритм кувшинок и плашки главы.
  * Все узлы маршрута лежат в плоском списке routeItems и позиционируются
- * абсолютно с одинаковым шагом stepY, а путь-<svg> проходит через их центры.
+ * абсолютно по накопительным centerY (stepY, у плашки главы — chapterGapY),
+ * а путь-<svg> проходит через те же центры.
  */
 export function SwampMap() {
   const lessons = useLessonStore((state) => state.lessons);
@@ -313,14 +331,35 @@ export function SwampMap() {
   const rawStep =
     routeItems.length > 1 ? availableHeight / (routeItems.length - 1) : 120;
   const stepY = Math.round(Math.min(220, Math.max(100, rawStep)));
-  const totalHeight = 80 + Math.max(0, routeItems.length - 1) * stepY;
+  // Сегменты, прилегающие к плашке главы, короче обычного шага на 28%.
+  const chapterGapY = Math.round(stepY * 0.72);
+
+  // Y-координаты центров слотов считаем накопительно: если текущий или предыдущий
+  // элемент — плашка главы, прибавляем укороченный chapterGapY, иначе обычный stepY.
+  // Эти же значения используем для позиционирования строк, пути и высоты контейнера.
+  const nodeCenters = useMemo(() => {
+    let y = 40;
+    return routeItems.map((item, slotIndex) => {
+      if (slotIndex > 0) {
+        const prevItem = routeItems[slotIndex - 1];
+        const gap =
+          item.type === 'chapter' || prevItem.type === 'chapter' ? chapterGapY : stepY;
+        y += gap;
+      }
+      return y;
+    });
+  }, [routeItems, stepY, chapterGapY]);
+
+  const lastCenterY = nodeCenters[nodeCenters.length - 1] ?? 40;
+  // Снизу оставляем такой же запас, как сверху до центра первой кувшинки.
+  const totalHeight = lastCenterY + 40;
 
   // Непрерывный путь через центры всех узлов (кувшинки и плашка главы) + ветки наград.
   const pathD = useMemo(() => {
     const nodes = routeItems
       .map((item, slotIndex) => {
         const x = item.type === 'lesson' ? getNodeX(item.lessonIndex) : 144;
-        const y = 40 + slotIndex * stepY;
+        const y = nodeCenters[slotIndex];
         return `${slotIndex === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
       .join(' ');
@@ -334,13 +373,13 @@ export function SwampMap() {
         (bonus) => bonus.anchorLessonId === item.lesson.id,
       );
       if (hasAttachedBonus) {
-        const y = 40 + slotIndex * stepY;
-        sideBranches.push(`M 40 ${y} H 248`);
+        const y = nodeCenters[slotIndex];
+        sideBranches.push(`M ${BONUS_LEFT_CENTER_X} ${y} H ${BONUS_RIGHT_CENTER_X}`);
       }
     });
 
     return sideBranches.length > 0 ? `${nodes} ${sideBranches.join(' ')}` : nodes;
-  }, [routeItems, stepY, bonusLessons]);
+  }, [routeItems, nodeCenters, bonusLessons]);
 
   const activeNodeRef = useRef<HTMLButtonElement | null>(null);
   // Автоскролл к активной кувшинке выполняется один раз при открытии карты.
@@ -486,7 +525,7 @@ export function SwampMap() {
                       chapterSlotsRef.current[item.id] = el;
                     }}
                     className="absolute inset-x-0 z-10 flex h-20 w-full items-center"
-                    style={{ top: slotIndex * stepY }}
+                    style={{ top: nodeCenters[slotIndex] - 40 }}
                   >
                     <div className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/60" />
                     <span className="relative z-10 whitespace-nowrap rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-4 py-2 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
@@ -517,7 +556,7 @@ export function SwampMap() {
                   className={`absolute inset-x-0 flex h-20 items-center justify-center ${
                     isSelectedHere ? 'z-30' : 'z-10'
                   }`}
-                  style={{ top: slotIndex * stepY }}
+                  style={{ top: nodeCenters[slotIndex] - 40 }}
                 >
                   {/* Боковые бонусные кувшинки, привязанные к этому уроку:
                       монеты — слева, лут — справа. */}
@@ -529,8 +568,8 @@ export function SwampMap() {
                     return (
                       <div
                         key={bonus.id}
-                        className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col items-center ${
-                          isCoins ? 'left-0' : 'right-0'
+                        className={`absolute top-1/2 z-10 flex w-20 -translate-y-1/2 flex-col items-center ${
+                          isCoins ? '-left-3' : '-right-3'
                         }`}
                       >
                         <button
@@ -620,7 +659,9 @@ export function SwampMap() {
                           ? `${lesson.title}: текущий урок`
                           : `${lesson.title}: урок заблокирован`
                     }
-                    className={`relative h-20 w-20 shrink-0 ${getNodeOffsetClass(lessonIndex)} ${
+                    className={`relative shrink-0 ${
+                      isActive ? 'h-24 w-24' : 'h-20 w-20'
+                    } ${getNodeOffsetClass(lessonIndex)} ${
                       isClickable ? 'cursor-pointer' : ''
                     }`}
                   >
@@ -642,17 +683,18 @@ export function SwampMap() {
                         <img
                           src={lilyActiveUrl}
                           alt=""
-                          className="h-20 w-20 object-contain"
+                          className="h-24 w-24 object-contain"
                         />
-                        {/* Лягушка — готовый спрайт питомца: масштаб 3 (84×48 px).
-                            На активной кувшинке сидит выше и покачивается при включённых анимациях. */}
-                        <div className="pointer-events-none absolute inset-0 flex -translate-y-5 items-center justify-center">
+                        {/* Лягушка — готовый спрайт питомца: масштаб 3.5 (98×56 px).
+                            На увеличенной активной кувшинке сидит выше и покачивается
+                            при включённых анимациях. */}
+                        <div className="pointer-events-none absolute inset-0 flex -translate-y-6 items-center justify-center">
                           <div
                             aria-hidden="true"
                             className={`sprite-frame pixelated ${
                               animationsEnabled ? 'animate-pixel-bob' : ''
                             }`}
-                            style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3)}
+                            style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3.5)}
                           />
                         </div>
                       </>
