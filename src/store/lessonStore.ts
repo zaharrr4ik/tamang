@@ -68,6 +68,11 @@ export interface LessonStoreState {
   startLesson(lessonId?: string): void;
   /** Добавить слово в ответ; повторный клик по уже выбранному игнорируется. */
   selectWord(wordId: string): void;
+  /**
+   * Выбрать один вариант в задании-выборе (word_intro, context_choice, fix_error,
+   * swipe_check). Вариант сразу становится ответом, готовым к проверке.
+   */
+  selectChoice(choiceId: string): void;
   /** Удалить слово из ответа по позиции. */
   removeWordAt(index: number): void;
   /** Очистить ответ и вернуть сессию в состояние сборки. */
@@ -106,6 +111,27 @@ function isAnswerCorrect(selectedWordIds: readonly string[], correctWordIds: rea
     return false;
   }
   return selectedWordIds.every((wordId, index) => wordId === correctWordIds[index]);
+}
+
+/**
+ * Правильный ли ответ на задание с учётом его типа: сборка слов сравнивает
+ * последовательность слов, задания-выборы — единственный выбранный вариант.
+ */
+function isTaskAnswerCorrect(task: LessonTask, selectedWordIds: readonly string[]): boolean {
+  if (!task.type || task.type === 'chunk_builder') {
+    return isAnswerCorrect(selectedWordIds, task.correctWordIds);
+  }
+  if (task.type === 'swipe_check') {
+    return selectedWordIds[0] === task.correctSide;
+  }
+  if (
+    task.type === 'word_intro' ||
+    task.type === 'context_choice' ||
+    task.type === 'fix_error'
+  ) {
+    return selectedWordIds[0] === task.correctOptionId;
+  }
+  return false;
 }
 
 /** Начальные статусы заданий урока: все ещё не пройдены. */
@@ -258,7 +284,12 @@ export const useLessonStore = create<LessonStoreState>()(
         }
         const lesson = allLessons.find((item) => item.id === currentLessonId);
         const task = lesson ? getCurrentTask(lesson, currentTaskIndex) : undefined;
-        if (!task || !task.words.some((word) => word.id === wordId)) {
+        // Сборка слов доступна только заданиям-конструкторам; у заданий-выборов
+        // нет words, и их ответ задаётся через selectChoice.
+        if (!task || (task.type !== undefined && task.type !== 'chunk_builder')) {
+          return;
+        }
+        if (!task.words.some((word) => word.id === wordId)) {
           return;
         }
         if (selectedWordIds.includes(wordId)) {
@@ -268,6 +299,31 @@ export const useLessonStore = create<LessonStoreState>()(
           selectedWordIds: [...selectedWordIds, wordId],
           status: 'assembling',
         });
+      },
+
+      selectChoice: (choiceId) => {
+        const { currentLessonId, status, currentTaskIndex } = get();
+        if (!currentLessonId) {
+          return;
+        }
+        // После проверки ответ фиксирован: сначала нужно нажать «Дальше»/«Исправить».
+        if (status === 'correct' || status === 'wrong' || status === 'completed') {
+          return;
+        }
+        const lesson = allLessons.find((item) => item.id === currentLessonId);
+        const task = lesson ? getCurrentTask(lesson, currentTaskIndex) : undefined;
+        if (!task) {
+          return;
+        }
+        if (
+          task.type !== 'word_intro' &&
+          task.type !== 'context_choice' &&
+          task.type !== 'fix_error' &&
+          task.type !== 'swipe_check'
+        ) {
+          return;
+        }
+        set({ selectedWordIds: [choiceId], status: 'assembling' });
       },
 
       removeWordAt: (index) => {
@@ -310,7 +366,7 @@ export const useLessonStore = create<LessonStoreState>()(
         }
 
         const attempts = state.attempts + 1;
-        const correct = isAnswerCorrect(state.selectedWordIds, task.correctWordIds);
+        const correct = isTaskAnswerCorrect(task, state.selectedWordIds);
         const taskStatuses: LessonTaskStatus[] = [...state.taskStatuses];
 
         if (!correct) {

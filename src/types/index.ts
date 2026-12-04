@@ -65,21 +65,95 @@ export interface WordToken {
 /** Статус отдельного задания внутри урока (для шкалы прогресса и круга исправления). */
 export type LessonTaskStatus = 'pending' | 'correct' | 'wrong';
 
-/**
- * Одно задание внутри урока: реплика питомца и банк слов для сборки перевода.
- * Отдельный интерфейс — чтобы уроки можно было импортировать из JSON/админки.
- */
-export interface LessonTask {
+/** Тип игрового экрана внутри урока. По умолчанию — 'chunk_builder'. */
+export type LessonTaskType =
+  | 'word_intro'
+  | 'chunk_builder'
+  | 'context_choice'
+  | 'fix_error'
+  | 'swipe_check';
+
+/** Вариант ответа в карточках выбора (`word_intro`, `context_choice`). */
+export interface ChoiceOption {
   id: string;
-  /** Фраза, которую «говорит» питомец. */
+  text: string;
+}
+
+/** Общие поля для любого задания внутри урока. */
+interface BaseLessonTask {
+  id: string;
+  /** Фраза в баббле питомца. */
   petPhrase: string;
-  /** Правильный перевод (показывается после верной/неверной сборки). */
+  /** Правильный перевод или пояснение (показывается при ошибке/проверке). */
   translation: string;
-  /** Перемешанный банк слов (включая дистракторы). */
+  /** Опциональная эмоция лягушки на экране задания. */
+  petExpression?: PetExpression;
+}
+
+/** 1. Знакомство / карточка-разогрев: новое слово/фраза + 2–3 кнопки перевода. */
+export interface WordIntroTask extends BaseLessonTask {
+  type: 'word_intro';
+  /** Изучаемое слово или короткая фраза (крупно в баббле). */
+  targetWord: string;
+  /** Подсказка-контекст или транскрипция (опционально). */
+  hint?: string;
+  options: ChoiceOption[];
+  correctOptionId: string;
+}
+
+/** 2. Сборка из блоков/связок (текущая основная механика, `type` опционален). */
+export interface ChunkBuilderTask extends BaseLessonTask {
+  type?: 'chunk_builder';
+  /** Перемешанный банк слов или связок (включая дистракторы). */
   words: WordToken[];
-  /** Правильный порядок id слов. */
+  /** Правильный порядок id токенов. */
   correctWordIds: string[];
 }
+
+/** 3. Выбор реакции / смысла в диалоге (реплика собеседника + 3 кнопки). */
+export interface ContextChoiceTask extends BaseLessonTask {
+  type: 'context_choice';
+  /** Реплика собеседника в чате/диалоге (если отличается от баббла лягушки). */
+  speakerLine?: string;
+  options: ChoiceOption[];
+  correctOptionId: string;
+}
+
+/** 4. Поправь косяк лягушки: тап по ошибочному слову в баббле -> выбор замены -> микро-правило. */
+export interface FixErrorTask extends BaseLessonTask {
+  type: 'fix_error';
+  /** Слова фразы лягушки в порядке отображения в баббле. */
+  sentenceWords: string[];
+  /** Индекс слова с ошибкой в `sentenceWords` (0-based). */
+  errorWordIndex: number;
+  /** 2–3 варианта замены ошибочного слова. */
+  correctionOptions: ChoiceOption[];
+  /** ID правильного варианта из `correctionOptions`. */
+  correctOptionId: string;
+  /** Короткое микро-правило на 1 строчку, которое выдаёт лягушка после исправления. */
+  ruleHint: string;
+}
+
+/** 5. Быстрый свайп-фильтр (карточка + влево/вправо). */
+export interface SwipeCheckTask extends BaseLessonTask {
+  type: 'swipe_check';
+  /** Текст на карточке по центру. */
+  cardText: string;
+  /** Подпись левой стороны (например, «Отказ / Неверно»). */
+  leftLabel: string;
+  /** Подпись правой стороны (например, «Согласие / Верно»). */
+  rightLabel: string;
+  /** Верное направление свайпа/тапа. */
+  correctSide: 'left' | 'right';
+}
+
+/** Одно задание внутри урока (поддерживает все 5 механик). */
+export type LessonTask =
+  | WordIntroTask
+  | ChunkBuilderTask
+  | ContextChoiceTask
+  | FixErrorTask
+  | SwipeCheckTask;
 
 /** Тип урока: основная кувшинка на тропе или бонусная ответвлённая. */
 export type LessonKind = 'main' | 'coins' | 'loot';

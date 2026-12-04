@@ -1,0 +1,84 @@
+import type { LessonStatus, WordIntroTask } from '@/types';
+
+interface WordIntroBoardProps {
+  task: WordIntroTask;
+  selectedId: string | undefined;
+  status: LessonStatus;
+  onSelect: (id: string) => void;
+  onTap?: () => void;
+}
+
+/** Тон кнопки варианта: обычный, выбранный, верный или ошибочный после проверки. */
+function optionTone(
+  optionId: string,
+  correctOptionId: string,
+  selectedId: string | undefined,
+  isLocked: boolean,
+): string {
+  if (isLocked) {
+    if (optionId === correctOptionId) {
+      return 'bg-[#B4E391]';
+    }
+    if (optionId === selectedId) {
+      return 'bg-[#F29E93]';
+    }
+    return 'bg-[#F7EEDB]';
+  }
+
+  return optionId === selectedId
+    ? 'bg-[#EFE1C6] ring-2 ring-inset ring-[#141D1C]'
+    : 'bg-[#F7EEDB]';
+}
+
+/**
+ * Карточка-разогрев: крупное новое слово/фраза и 2–3 кнопки перевода.
+ * После проверки правильный вариант подсвечивается зелёным, ошибочный — коралловым.
+ */
+export function WordIntroBoard({
+  task,
+  selectedId,
+  status,
+  onSelect,
+  onTap,
+}: WordIntroBoardProps) {
+  const isLocked = status === 'correct' || status === 'wrong';
+
+  return (
+    <div className="flex flex-1 flex-col justify-center gap-4">
+      <div className="rounded-2xl border-2 border-[#141D1C] bg-[#EFE1C6] px-5 py-6 text-center shadow-[0_4px_0_rgba(20,29,28,0.25)]">
+        <span className="inline-flex items-center rounded-full border-2 border-[#141D1C] bg-[#141D1C] px-3 py-1 font-app text-[11px] font-bold uppercase tracking-wide text-[#EFE1C6]">
+          Новое выражение
+        </span>
+        <p className="mt-3 font-app text-2xl font-bold leading-tight text-[#141D1C]">
+          {task.targetWord}
+        </p>
+        {task.hint !== undefined && (
+          <p className="mt-2 font-app text-xs text-[#141D1C]/70">{task.hint}</p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        {task.options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            disabled={isLocked}
+            aria-pressed={selectedId === option.id}
+            onClick={() => {
+              onTap?.();
+              onSelect(option.id);
+            }}
+            className={`min-h-[52px] w-full select-none rounded-2xl border-2 border-[#141D1C] px-4 py-3 font-app text-base font-bold text-[#141D1C] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+              option.id,
+              task.correctOptionId,
+              selectedId,
+              isLocked,
+            )}`}
+          >
+            {option.text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

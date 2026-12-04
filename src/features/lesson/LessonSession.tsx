@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
@@ -10,6 +10,10 @@ import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
 import type { Lesson, LessonReward, LessonTaskStatus, WordToken } from '@/types';
 import { useWordChipFlip } from './useWordChipFlip';
+import { ContextChoiceBoard } from './tasks/ContextChoiceBoard';
+import { FixErrorBoard } from './tasks/FixErrorBoard';
+import { SwipeCheckBoard } from './tasks/SwipeCheckBoard';
+import { WordIntroBoard } from './tasks/WordIntroBoard';
 
 /** Форматирует секунды как М:СС (например, 84 → 1:24). */
 function formatDuration(totalSeconds: number): string {
@@ -151,6 +155,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   const elapsedSeconds = useLessonStore((state) => state.elapsedSeconds);
   const lastReward = useLessonStore((state) => state.lastReward);
   const selectWord = useLessonStore((state) => state.selectWord);
+  const selectChoice = useLessonStore((state) => state.selectChoice);
   const removeWordAt = useLessonStore((state) => state.removeWordAt);
   const clearAnswer = useLessonStore((state) => state.clearAnswer);
   const checkAnswer = useLessonStore((state) => state.checkAnswer);
@@ -160,6 +165,10 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
 
   const { playSound, vibrate } = useUiFeedback();
+
+  // Тап по ошибочному слову в задании fix_error. Храним id задания, поэтому
+  // при переходе к следующему заданию состояние сбрасывается само собой.
+  const [tappedErrorTaskId, setTappedErrorTaskId] = useState<string | null>(null);
 
   // FLIP-перелёт плашек между банком слов и строкой ответа.
   const { registerChip, captureChipRects } = useWordChipFlip(selectedWordIds, animationsEnabled);
@@ -416,23 +425,31 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
   // Текущее задание урока: его реплика, перевод и банк слов.
   const task = lesson.tasks[currentTaskIndex] ?? lesson.tasks[0];
-  const taskWords = task.words;
-  const selectedWords = selectedWordIds
-    .map((wordId) => taskWords.find((word) => word.id === wordId))
-    .filter((word): word is WordToken => word !== undefined);
+  // Сборка из слов — единственная механика, которой нужны words/translation.
+  const isChunkBuilder = !task.type || task.type === 'chunk_builder';
+  const isErrorWordTapped = task.type === 'fix_error' && tappedErrorTaskId === task.id;
+  const taskWords: WordToken[] = isChunkBuilder ? task.words : [];
+  const selectedWords: WordToken[] = isChunkBuilder
+    ? selectedWordIds
+        .map((wordId) => taskWords.find((word) => word.id === wordId))
+        .filter((word): word is WordToken => word !== undefined)
+    : [];
   const isAnswerLocked = status === 'correct' || status === 'wrong';
   const isWrong = status === 'wrong';
   const isCorrect = status === 'correct';
   // Эталонный перевод по словам: без регистра и конечных знаков препинания,
   // чтобы сравнивать его с выбранными словами по позициям.
-  const expectedWords = task.translation
-    .trim()
-    .split(/\s+/)
-    .map((w) => w.toLowerCase().replace(/[.,!?;:]+$/g, ''));
+  const expectedWords: string[] = isChunkBuilder
+    ? task.translation
+        .trim()
+        .split(/\s+/)
+        .map((w) => w.toLowerCase().replace(/[.,!?;:]+$/g, ''))
+    : [];
   // Исходные слова эталонного перевода с регистром и знаками препинания —
   // по ним подгоняется ширина плашек-заглушек под размер пропущенных слов.
-  const rawExpectedWords = task.translation.trim().split(/\s+/);
-  const missingWordCount = isWrong ? Math.max(0, expectedWords.length - selectedWords.length) : 0;
+  const rawExpectedWords: string[] = isChunkBuilder ? task.translation.trim().split(/\s+/) : [];
+  const missingWordCount: number =
+    isChunkBuilder && isWrong ? Math.max(0, expectedWords.length - selectedWords.length) : 0;
 
   return (
     <LessonStage>
@@ -475,18 +492,69 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               aria-hidden="true"
               className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
             />
-            <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
-              {task.petPhrase}
-            </p>
-            {isWrong && (
-              <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
-                <p className="font-app text-xs font-medium text-[#141D1C]/70">
-                  Правильный перевод:
+            {task.type === 'fix_error' ? (
+              <>
+                {/* Фраза лягушки по словам: тап по ошибочному слову открывает замены. */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {task.sentenceWords.map((word, index) => {
+                    const isErrorWord = index === task.errorWordIndex;
+                    const isRevealed = isErrorWord && (isErrorWordTapped || isAnswerLocked);
+                    const selectedCorrection = isErrorWord
+                      ? task.correctionOptions.find((option) => option.id === selectedWordIds[0])
+                      : undefined;
+                    const showCorrection = isRevealed && selectedCorrection !== undefined;
+                    const tone = !isRevealed
+                      ? 'border-transparent bg-transparent text-[#141D1C]'
+                      : isAnswerLocked
+                        ? isCorrect
+                          ? 'border-[#3F6B38] bg-[#B4E391] text-[#141D1C]'
+                          : 'border-[#8C2D27] bg-[#F29E93] text-[#141D1C]'
+                        : 'border-[#141D1C] bg-[#F7EEDB] text-[#141D1C] ring-2 ring-inset ring-[#EFE1C6]';
+
+                    return (
+                      <button
+                        key={`${task.id}-word-${index}`}
+                        type="button"
+                        disabled={isAnswerLocked}
+                        onClick={() => {
+                          if (isErrorWord) {
+                            playSound('tap');
+                            setTappedErrorTaskId(task.id);
+                            return;
+                          }
+                          vibrate('light');
+                        }}
+                        className={`select-none rounded-lg border-2 px-1.5 py-0.5 font-app text-[17px] font-semibold leading-snug transition-transform active:scale-95 ${tone}`}
+                      >
+                        {showCorrection ? selectedCorrection.text : word}
+                      </button>
+                    );
+                  })}
+                </div>
+                {isAnswerLocked && (
+                  <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
+                    <p className="font-app text-xs font-medium leading-snug text-[#141D1C]/75">
+                      {task.ruleHint}
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
+                  {task.petPhrase}
                 </p>
-                <p className="mt-0.5 font-app text-[15px] font-bold leading-snug text-[#141D1C]">
-                  {task.translation}
-                </p>
-              </div>
+                {isWrong && (
+                  <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
+                    <p className="font-app text-xs font-medium text-[#141D1C]/70">
+                      Правильный перевод:
+                    </p>
+                    <p className="mt-0.5 font-app text-[15px] font-bold leading-snug text-[#141D1C]">
+                      {task.translation}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -496,6 +564,8 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           банк слов по центру и кнопки/фидбэк у нижнего края. Поле ответа сужено
           по бокам (mx-5), банк слов почти вплотную к краям (mx-1.5), нижний слой шире (px-4). */}
       <div className="relative z-10 flex flex-1 flex-col pb-8 pt-4">
+        {isChunkBuilder ? (
+          <>
         {/* Слой 1: поле ответа — линии и вписанные слова дальше от краёв (mx-5) */}
         <div className="relative mx-5 flex min-h-[104px] flex-wrap content-start items-start gap-x-2 gap-y-2.5 px-1">
           <div
@@ -596,6 +666,48 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             );
           })}
         </div>
+          </>
+        ) : (
+          <div className="flex flex-1 flex-col px-4">
+            {task.type === 'word_intro' && (
+              <WordIntroBoard
+                task={task}
+                selectedId={selectedWordIds[0]}
+                status={status}
+                onSelect={selectChoice}
+                onTap={() => playSound('tap')}
+              />
+            )}
+            {task.type === 'context_choice' && (
+              <ContextChoiceBoard
+                task={task}
+                selectedId={selectedWordIds[0]}
+                status={status}
+                onSelect={selectChoice}
+                onTap={() => playSound('tap')}
+              />
+            )}
+            {task.type === 'fix_error' && (
+              <FixErrorBoard
+                task={task}
+                isErrorWordTapped={isErrorWordTapped}
+                selectedId={selectedWordIds[0]}
+                status={status}
+                onSelect={selectChoice}
+                onTap={() => playSound('tap')}
+              />
+            )}
+            {task.type === 'swipe_check' && (
+              <SwipeCheckBoard
+                task={task}
+                selectedId={selectedWordIds[0]}
+                status={status}
+                onSelect={selectChoice}
+                onTap={() => playSound('tap')}
+              />
+            )}
+          </div>
+        )}
 
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв */}
         <div className="flex flex-col gap-4 px-4">
@@ -608,6 +720,19 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               }`}
             >
               Дальше
+            </button>
+          ) : !isChunkBuilder ? (
+            <button
+              type="button"
+              onClick={handleCheck}
+              disabled={selectedWordIds.length === 0}
+              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 px-4 font-app text-xl font-bold tracking-wide transition-transform active:translate-y-[1px] ${
+                selectedWordIds.length === 0
+                  ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+                  : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
+              }`}
+            >
+              Проверить
             </button>
           ) : (
             <div className="flex gap-2">
