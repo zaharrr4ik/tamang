@@ -159,14 +159,14 @@ export function FixErrorBoard({
         </div>
       ) : (
         <>
-      <div className="flex flex-col gap-1.5">
+      <div className="my-auto flex flex-col gap-3">
         {messages.map((message, messageIndex) => {
           const isOwn = message.sender === 'user';
           const isErrorMessage = messageIndex === errorMessageIndex;
           const words = message.words ?? task.sentenceWords;
 
           const body = isErrorMessage ? (
-            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[19px] font-semibold leading-snug text-[#141D1C]">
               {words.map((word, wordIndex) => {
                 const isErrorWord = wordIndex === task.errorWordIndex;
                 const isRevealed = isErrorWord && showCorrections;
@@ -208,7 +208,7 @@ export function FixErrorBoard({
               {timeLabel(message, false)}
             </p>
           ) : (
-            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[19px] font-semibold leading-snug text-[#141D1C]">
               {message.text}
               {timeLabel(message, isOwn)}
             </p>
@@ -234,13 +234,10 @@ export function FixErrorBoard({
                   isOwn ? 'rounded-br-sm bg-[#DCEEC8]' : 'rounded-bl-sm bg-[#EFE1C6]'
                 }`}
               >
-                {!isOwn && (message.senderName || message.senderTag) && (
+                {!isOwn && message.senderName && (
                   <div className="mb-0.5 flex items-center justify-between gap-2">
                     <span className="font-app text-xs font-extrabold text-[#2F6B5C]">
                       {message.senderName}
-                    </span>
-                    <span className="font-app text-[11px] font-bold text-[#3F6B38]">
-                      {message.senderTag}
                     </span>
                   </div>
                 )}
@@ -255,7 +252,7 @@ export function FixErrorBoard({
 
       {/* Варианты замены — только после тапа по ошибочному слову. */}
       {showCorrections && (
-        <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
+        <div className="mt-2 flex flex-wrap gap-2.5 pt-2">
           {task.correctionOptions.map((option) => (
             <button
               key={option.id}

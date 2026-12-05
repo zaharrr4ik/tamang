@@ -95,7 +95,6 @@ export const mainLessons: Lesson[] = [
           {
             sender: 'friend',
             senderName: 'Квакша',
-            senderTag: 'Друг',
             words: ['Look,', 'he', 'are', 'starving', 'now!'],
             time: '19:14',
           },
