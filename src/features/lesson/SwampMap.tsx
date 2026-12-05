@@ -13,7 +13,7 @@ import nodeLootUrl from '@/assets/icons/node-loot.png';
 import reedsUrl from '@/assets/icons/reeds.png';
 import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
-import swampBgUrl from '@/assets/icons/swamp-bg.jpg';
+import swampBgUrl from '@/assets/icons/fn2.png';
 import { useLessonStore, usePetStore, useSettingsStore, useUiStore } from '@/store';
 import type { BonusLessonStatus, Lesson, LessonStars } from '@/types';
 

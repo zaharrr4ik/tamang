@@ -171,7 +171,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
       {/* Боковые индикаторы: чёткие прямоугольники вместо градиента. */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed bottom-0 left-0 top-[39.5vh] z-40 w-7 rounded-r-2xl border-[3px] border-l-0 border-[#141D1C] bg-[#E05A47] transition-transform duration-100 ${
+        className={`pointer-events-none fixed bottom-[104px] left-0 top-[39.5vh] z-40 w-7 rounded-r-2xl border-[3px] border-l-0 border-[#141D1C] bg-[#E05A47] transition-transform duration-100 ${
           leftTabOffset === null ? '-translate-x-full' : ''
         }`}
         style={
@@ -182,7 +182,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed bottom-0 right-0 top-[39.5vh] z-40 w-7 rounded-l-2xl border-[3px] border-r-0 border-[#141D1C] bg-[#7ED957] transition-transform duration-100 ${
+        className={`pointer-events-none fixed bottom-[104px] right-0 top-[39.5vh] z-40 w-7 rounded-l-2xl border-[3px] border-r-0 border-[#141D1C] bg-[#7ED957] transition-transform duration-100 ${
           rightTabOffset === null ? 'translate-x-full' : ''
         }`}
         style={
