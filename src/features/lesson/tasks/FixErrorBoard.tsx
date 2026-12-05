@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import type { ChatMessage, FixErrorTask, LessonStatus } from '@/types';
 
 interface FixErrorBoardProps {
@@ -39,24 +41,9 @@ function correctedWordTone(isLocked: boolean, isCorrect: boolean): string {
   return isCorrect ? 'bg-[#B4E391]' : 'bg-[#F29E93]';
 }
 
-/** Время по умолчанию для fallback-переписки старых заданий. */
-const FALLBACK_TIME = '19:13';
-
-/** Переписка из задания либо fallback из `sentenceWords` для старых заданий. */
-function getMessages(task: FixErrorTask): ChatMessage[] {
-  if (task.messages && task.messages.length > 0) {
-    return task.messages;
-  }
-
-  return [
-    {
-      sender: 'friend',
-      senderName: 'Квакша',
-      senderTag: 'Друг',
-      words: task.sentenceWords,
-      time: FALLBACK_TIME,
-    },
-  ];
+/** Время в формате HH:MM с ведущим нулём. */
+function formatTime(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 /**
@@ -78,32 +65,59 @@ export function FixErrorBoard({
   const isCorrect = status === 'correct';
   const showCorrections = isErrorWordTapped || isLocked;
 
-  const messages = getMessages(task);
+  // Время живое: первое сообщение — минуту назад, остальные — «сейчас».
+  // Считаем один раз на входе в задание, чтобы время не «прыгало» при ре-рендерах.
+  const messages = useMemo(() => {
+    const source: ChatMessage[] =
+      task.messages && task.messages.length > 0
+        ? task.messages
+        : [
+            {
+              sender: 'friend',
+              senderName: 'Квакша',
+              senderTag: 'Друг',
+              words: task.sentenceWords,
+              time: '',
+            },
+          ];
+
+    const now = new Date();
+    const currentLabel = formatTime(now);
+    const previous = new Date(now);
+    previous.setMinutes(previous.getMinutes() - 1);
+    const previousLabel = formatTime(previous);
+
+    return source.map((message, index) => ({
+      ...message,
+      time: source.length >= 2 && index === 0 ? previousLabel : currentLabel,
+    }));
+  }, [task.id, task.messages, task.sentenceWords]);
+
   const errorMessageIndex = task.errorMessageIndex ?? 0;
 
   const selectedOption = task.correctionOptions.find((option) => option.id === selectedId);
 
   const timeLabel = (message: ChatMessage, isOwn: boolean) => (
     <span
-      className={`ml-2 inline-block align-bottom font-app text-[11px] font-semibold ${
+      className={`ml-2 inline-flex items-center gap-0.5 align-bottom font-app text-[11px] font-semibold ${
         isOwn ? 'text-[#2F6B5C]' : 'text-[#141D1C]/55'
       }`}
     >
       {message.time}
-      {isOwn ? ' ✓✓' : ''}
+      {isOwn && <span className="font-black tracking-tighter text-[#2F6B5C]">✓✓</span>}
     </span>
   );
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         {messages.map((message, messageIndex) => {
           const isOwn = message.sender === 'user';
           const isErrorMessage = messageIndex === errorMessageIndex;
           const words = message.words ?? task.sentenceWords;
 
           const body = isErrorMessage ? (
-            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[15px] font-semibold leading-snug text-[#141D1C]">
               {words.map((word, wordIndex) => {
                 const isErrorWord = wordIndex === task.errorWordIndex;
                 const isRevealed = isErrorWord && showCorrections;
@@ -145,7 +159,7 @@ export function FixErrorBoard({
               {timeLabel(message, false)}
             </p>
           ) : (
-            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[15px] font-semibold leading-snug text-[#141D1C]">
               {message.text}
               {timeLabel(message, isOwn)}
             </p>
@@ -167,7 +181,7 @@ export function FixErrorBoard({
               )}
 
               <div
-                className={`min-w-0 max-w-[85%] rounded-2xl border-[3px] border-[#141D1C] px-3.5 py-2 text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] ${
+                className={`min-w-0 max-w-[85%] rounded-2xl border-[3px] border-[#141D1C] px-3 py-1.5 text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] ${
                   isOwn ? 'rounded-br-sm bg-[#DCEEC8]' : 'rounded-bl-sm bg-[#EFE1C6]'
                 }`}
               >
@@ -184,13 +198,6 @@ export function FixErrorBoard({
 
                 {body}
 
-                {isErrorMessage && isLocked && (
-                  <div className="mt-1.5 border-t-2 border-[#141D1C]/15 pt-1.5">
-                    <p className="font-app text-xs font-semibold text-[#141D1C]/80">
-                      {task.ruleHint}
-                    </p>
-                  </div>
-                )}
               </div>
             </div>
           );
@@ -210,7 +217,7 @@ export function FixErrorBoard({
                 onTap?.();
                 onSelect(option.id);
               }}
-              className={`min-h-[56px] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-4 py-3 font-app text-[18px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+              className={`min-h-[48px] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-3 py-2 font-app text-[17px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
                 option.id,
                 task.correctOptionId,
                 selectedId,

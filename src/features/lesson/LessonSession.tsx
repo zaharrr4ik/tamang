@@ -480,6 +480,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         /* Диалоговая сцена: два собеседника друг напротив друга. Вся переписка
            переехала в мессенджер ниже, поэтому облачка на мостике больше нет. */
         <div className="relative z-20 flex h-[39.5vh] shrink-0 items-end justify-between px-1 pb-[9vh]">
+          {/* Правило после проверки — аккуратной карточкой по центру между лягушками. */}
+          {isAnswerLocked && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-[9vh] z-30 flex justify-center px-6">
+              <div className="max-w-[70%] rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3.5 py-2 text-center font-app text-sm font-bold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)]">
+                {task.ruleHint}
+              </div>
+            </div>
+          )}
+
           {/* Слева — твой персонаж, развёрнут вправо к собеседнику. */}
           <div
             aria-hidden="true"
@@ -500,6 +509,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               className="sprite-frame pixelated"
               style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
             />
+          </div>
+
+          {/* Разделитель на границе мостика — в стиле плашки карты глав. */}
+          <div className="absolute inset-x-3 bottom-2 z-30 flex items-center">
+            <span className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/75" />
+            <span className="whitespace-nowrap rounded-full border-[3px] border-[#141D1C] bg-[#EFE1C6] px-4 py-1.5 font-app text-xs font-extrabold uppercase tracking-wide text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
+              Найди ошибку в чате
+            </span>
+            <span className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/75" />
           </div>
         </div>
       ) : (
