@@ -152,16 +152,30 @@ export interface FixErrorTask extends BaseLessonTask {
   ruleHint: string;
 }
 
+/** Карточка блица для механики `swipe_check`. */
+export interface SwipeCardItem {
+  id: string;
+  text: string;
+  correctSide: 'left' | 'right';
+  /** Короткое пояснение, если игрок ошибся на этой карточке. */
+  explanation?: string;
+}
+
 /** 5. Быстрый свайп-фильтр (карточка + влево/вправо). */
 export interface SwipeCheckTask extends BaseLessonTask {
   type: 'swipe_check';
-  /** Текст на карточке по центру. */
-  cardText: string;
+  /**
+   * Серия карточек блица. Если задано — внутри одного задания прогоняется
+   * несколько карточек подряд; если нет — работает одиночная `cardText`.
+   */
+  cards?: SwipeCardItem[];
+  /** Текст на карточке по центру (одиночный режим). */
+  cardText?: string;
   /** Подпись левой стороны (например, «Отказ / Неверно»). */
   leftLabel: string;
   /** Подпись правой стороны (например, «Согласие / Верно»). */
   rightLabel: string;
-  /** Верное направление свайпа/тапа. */
+  /** Верное направление свайпа/тапа (одиночный режим и итог блица). */
   correctSide: 'left' | 'right';
 }
 

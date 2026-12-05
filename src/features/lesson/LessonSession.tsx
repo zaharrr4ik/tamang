@@ -214,6 +214,16 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     vibrate(isCorrectNow ? 'success' : 'error');
   };
 
+  // swipe_check тоже проверяется мгновенно: свайп/тап стороны сразу фиксирует
+  // ответ. Для блица из нескольких карточек SwipeCheckBoard зовёт onSelect
+  // только после последней карточки — итог всего блица.
+  const handleSwipeComplete = (side: 'left' | 'right'): void => {
+    selectChoice(side);
+    const isCorrectNow = checkAnswer();
+    playSound(isCorrectNow ? 'correct' : 'wrong');
+    vibrate(isCorrectNow ? 'success' : 'error');
+  };
+
   const handleNext = (): void => {
     playSound('tap');
     nextTask();
@@ -713,7 +723,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 task={task}
                 selectedId={selectedWordIds[0]}
                 status={status}
-                onSelect={selectChoice}
+                onSelect={handleSwipeComplete}
                 onTap={() => playSound('tap')}
               />
             )}
@@ -721,24 +731,29 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         )}
 
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв.
-            Для word_intro и fix_error кнопка «Проверить» не нужна: ответ
-            проверяется мгновенно при тапе по варианту. До проверки держим
+            Для word_intro, fix_error и swipe_check кнопка «Проверить» не нужна:
+            ответ проверяется мгновенно при тапе/свайпе. До проверки держим
             распорку той же высоты, чтобы при появлении «Дальше» карточка
             сверху не сдвигалась. */}
-        {isAnswerLocked ||
-        (task.type !== 'word_intro' && task.type !== 'fix_error') ? (
+        {isAnswerLocked ? (
           <div className="mt-2 flex flex-col gap-4 px-4">
-            {isAnswerLocked ? (
-              <button
-                type="button"
-                onClick={handleNext}
-                className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
-                  isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
-                }`}
-              >
-                Дальше
-              </button>
-            ) : !isChunkBuilder ? (
+            <button
+              type="button"
+              onClick={handleNext}
+              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
+                isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
+              }`}
+            >
+              Дальше
+            </button>
+          </div>
+        ) : task.type === 'swipe_check' ||
+          task.type === 'word_intro' ||
+          task.type === 'fix_error' ? (
+          <div aria-hidden="true" className="mt-2 min-h-[58px]" />
+        ) : (
+          <div className="mt-2 flex flex-col gap-4 px-4">
+            {!isChunkBuilder ? (
               <button
                 type="button"
                 onClick={handleCheck}
@@ -780,8 +795,6 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               </div>
             )}
           </div>
-        ) : (
-          <div aria-hidden="true" className="mt-2 min-h-[58px]" />
         )}
       </div>
     </LessonStage>

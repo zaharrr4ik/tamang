@@ -119,6 +119,26 @@ export const mainLessons: Lesson[] = [
         leftLabel: 'Неверно',
         rightLabel: 'Верно',
         correctSide: 'left',
+        cards: [
+          {
+            id: 'demo-mix-5-c1',
+            text: "«I'm starving!» — Ты только что плотно пообедал и объелся",
+            correctSide: 'left',
+            explanation: "I'm starving говорят, когда очень голодны.",
+          },
+          {
+            id: 'demo-mix-5-c2',
+            text: "«Let's grab a bite» — Предложить другу быстро перекусить по пути",
+            correctSide: 'right',
+            explanation: 'Grab a bite — разговорное «быстро перекусить».',
+          },
+          {
+            id: 'demo-mix-5-c3',
+            text: "«I'm starving!» — Выбираешь фильм перед сном, есть совсем не хочется",
+            correctSide: 'left',
+            explanation: 'Эта фраза только про сильный голод.',
+          },
+        ],
       },
     ],
   },
