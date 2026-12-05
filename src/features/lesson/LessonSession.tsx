@@ -196,6 +196,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     vibrate(isCorrectNow ? 'success' : 'error');
   };
 
+  // word_intro проверяется мгновенно при тапе по варианту: выбор + проверка
+  // в одном обработчике, чтобы сразу подсветить ответ и показать «Дальше».
+  const handleWordIntroSelect = (optionId: string): void => {
+    selectChoice(optionId);
+    const isCorrectNow = checkAnswer();
+    playSound(isCorrectNow ? 'correct' : 'wrong');
+    vibrate(isCorrectNow ? 'success' : 'error');
+  };
+
   const handleNext = (): void => {
     playSound('tap');
     nextTask();
@@ -674,8 +683,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 task={task}
                 selectedId={selectedWordIds[0]}
                 status={status}
-                onSelect={selectChoice}
-                onTap={() => playSound('tap')}
+                onSelect={handleWordIntroSelect}
               />
             )}
             {task.type === 'context_choice' && (
@@ -709,60 +717,64 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           </div>
         )}
 
-        {/* Слой 3: кнопки — в нижней части, шире верхних слоёв */}
-        <div className="flex flex-col gap-4 px-4">
-          {isAnswerLocked ? (
-            <button
-              type="button"
-              onClick={handleNext}
-              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
-                isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
-              }`}
-            >
-              Дальше
-            </button>
-          ) : !isChunkBuilder ? (
-            <button
-              type="button"
-              onClick={handleCheck}
-              disabled={selectedWordIds.length === 0}
-              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 px-4 font-app text-xl font-bold tracking-wide transition-transform active:translate-y-[1px] ${
-                selectedWordIds.length === 0
-                  ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
-                  : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
-              }`}
-            >
-              Проверить
-            </button>
-          ) : (
-            <div className="flex gap-2">
+        {/* Слой 3: кнопки — в нижней части, шире верхних слоёв.
+            Для word_intro панель не нужна: ответ проверяется мгновенно при тапе
+            по варианту, а после него на этом месте появляется «Дальше». */}
+        {isAnswerLocked || task.type !== 'word_intro' ? (
+          <div className="flex flex-col gap-4 px-4">
+            {isAnswerLocked ? (
               <button
                 type="button"
-                onClick={handleClear}
-                disabled={selectedWords.length === 0}
-                className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
-                  selectedWords.length === 0
-                    ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
-                    : 'border-[#141D1C] bg-[#C8D3C5] text-[#141D1C]'
+                onClick={handleNext}
+                className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
+                  isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
                 }`}
               >
-                Очистить
+                Дальше
               </button>
+            ) : !isChunkBuilder ? (
               <button
                 type="button"
                 onClick={handleCheck}
-                disabled={selectedWords.length === 0}
-                className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
-                  selectedWords.length === 0
+                disabled={selectedWordIds.length === 0}
+                className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 px-4 font-app text-xl font-bold tracking-wide transition-transform active:translate-y-[1px] ${
+                  selectedWordIds.length === 0
                     ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
                     : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
                 }`}
               >
                 Проверить
               </button>
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  disabled={selectedWords.length === 0}
+                  className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
+                    selectedWords.length === 0
+                      ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+                      : 'border-[#141D1C] bg-[#C8D3C5] text-[#141D1C]'
+                  }`}
+                >
+                  Очистить
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCheck}
+                  disabled={selectedWords.length === 0}
+                  className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
+                    selectedWords.length === 0
+                      ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
+                      : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
+                  }`}
+                >
+                  Проверить
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </LessonStage>
   );

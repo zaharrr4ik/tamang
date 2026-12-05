@@ -203,14 +203,14 @@ function LessonPreviewPopover({
 
 /**
  * X-координата центра узла в контейнере w-72 (288px).
- * 3-й урок (index === 2) стоит ровно по центру, остальные чередуются змейкой:
- * 104 (влево) — 184 (вправо) — 144 (центр) — 104 (влево) — 184 (вправо) ...
+ * Урок-развилка (index === 3) стоит ровно по центру, остальные чередуются змейкой:
+ * 104 (влево) — 184 (вправо) — 104 (влево) — 144 (центр) — 104 — 184 — 104 ...
  */
 function getNodeX(index: number): 104 | 144 | 184 {
-  if (index === 2) {
+  if (index === 3) {
     return 144;
   }
-  const isLeft = index < 2 ? index % 2 === 0 : index % 2 === 1;
+  const isLeft = index < 3 ? index % 2 === 0 : index % 2 === 0;
   return isLeft ? 104 : 184;
 }
 
@@ -283,7 +283,7 @@ export function SwampMap() {
 
   // Название главы в шапке: по умолчанию — глава активного урока.
   const [chapterTitle, setChapterTitle] = useState(() =>
-    activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE,
+    activeIndex >= 5 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE,
   );
   // Слоты плашек глав: по их позиции относительно шапки понимаем, какая глава на экране.
   const chapterSlotsRef = useRef<Record<string, HTMLDivElement | null>>({});
@@ -315,11 +315,11 @@ export function SwampMap() {
     };
   }, []);
 
-  // Единый плоский список маршрута: уроки + плашка главы перед 5-м уроком (index === 4).
+  // Единый плоский список маршрута: уроки + плашка главы перед lesson-airport (index === 5).
   const routeItems = useMemo<RouteItem[]>(() => {
     const items: RouteItem[] = [];
     lessons.forEach((lesson, lessonIndex) => {
-      if (lessonIndex === 4) {
+      if (lessonIndex === 5) {
         items.push({ type: 'chapter', id: 'chapter-2', title: CHAPTER_2_TITLE });
       }
       items.push({ type: 'lesson', lesson, lessonIndex });
@@ -390,8 +390,8 @@ export function SwampMap() {
   // при прокрутке выше — снова первая.
   const updateChapterTitle = useCallback((): void => {
     const chapterSlot = chapterSlotsRef.current['chapter-2'];
-    if (!chapterSlot || lessons.length <= 4) {
-      setChapterTitle(activeIndex >= 4 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+    if (!chapterSlot || lessons.length <= 5) {
+      setChapterTitle(activeIndex >= 5 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
       return;
     }
     const chapterTop = chapterSlot.getBoundingClientRect().top;
