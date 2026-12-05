@@ -205,6 +205,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     vibrate(isCorrectNow ? 'success' : 'error');
   };
 
+  // fix_error тоже проверяется мгновенно: выбор варианта замены сразу
+  // запускает проверку и фидбек, без кнопки «Проверить».
+  const handleFixErrorSelect = (optionId: string): void => {
+    selectChoice(optionId);
+    const isCorrectNow = checkAnswer();
+    playSound(isCorrectNow ? 'correct' : 'wrong');
+    vibrate(isCorrectNow ? 'success' : 'error');
+  };
+
   const handleNext = (): void => {
     playSound('tap');
     nextTask();
@@ -480,14 +489,8 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         /* Диалоговая сцена: два собеседника друг напротив друга. Вся переписка
            переехала в мессенджер ниже, поэтому облачка на мостике больше нет. */
         <div className="relative z-20 flex h-[39.5vh] shrink-0 items-end justify-between px-1 pb-[9vh]">
-          {/* Правило после проверки — аккуратной карточкой по центру между лягушками. */}
-          {isAnswerLocked && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-[9vh] z-30 flex justify-center px-6">
-              <div className="max-w-[70%] rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3.5 py-2 text-center font-app text-sm font-bold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)]">
-                {task.ruleHint}
-              </div>
-            </div>
-          )}
+          {/* Правило после проверки показывается крупной плашкой в нижней
+              рабочей зоне (FixErrorBoard), поэтому между лягушками его нет. */}
 
           {/* Слева — твой персонаж, развёрнут вправо к собеседнику. */}
           <div
@@ -696,7 +699,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 isErrorWordTapped={isErrorWordTapped}
                 selectedId={selectedWordIds[0]}
                 status={status}
-                onSelect={selectChoice}
+                onSelect={handleFixErrorSelect}
                 onTapErrorWord={() => {
                   playSound('tap');
                   setTappedErrorTaskId(task.id);
@@ -718,10 +721,12 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         )}
 
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв.
-            Для word_intro кнопка «Проверить» не нужна: ответ проверяется мгновенно
-            при тапе по варианту. До проверки держим распорку той же высоты, чтобы
-            при появлении «Дальше» карточка сверху не сдвигалась. */}
-        {isAnswerLocked || task.type !== 'word_intro' ? (
+            Для word_intro и fix_error кнопка «Проверить» не нужна: ответ
+            проверяется мгновенно при тапе по варианту. До проверки держим
+            распорку той же высоты, чтобы при появлении «Дальше» карточка
+            сверху не сдвигалась. */}
+        {isAnswerLocked ||
+        (task.type !== 'word_intro' && task.type !== 'fix_error') ? (
           <div className="mt-2 flex flex-col gap-4 px-4">
             {isAnswerLocked ? (
               <button

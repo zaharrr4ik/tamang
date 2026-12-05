@@ -97,6 +97,14 @@ export function FixErrorBoard({
 
   const selectedOption = task.correctionOptions.find((option) => option.id === selectedId);
 
+  // Исправленная фраза для плашки правила: ошибочное слово заменяем верным вариантом.
+  const correctOption = task.correctionOptions.find(
+    (option) => option.id === task.correctOptionId,
+  );
+  const correctedWords = task.sentenceWords.map((word, index) =>
+    index === task.errorWordIndex && correctOption ? correctOption.text : word,
+  );
+
   const timeLabel = (message: ChatMessage, isOwn: boolean) => (
     <span
       className={`ml-2 inline-flex items-center gap-0.5 align-bottom font-app text-[11px] font-semibold ${
@@ -110,6 +118,47 @@ export function FixErrorBoard({
 
   return (
     <div className="flex flex-1 flex-col">
+      {isLocked ? (
+        /* После проверки чат и варианты скрываются: вместо них — крупная
+           структурированная плашка правила на всю рабочую зону. */
+        <div className="flex flex-1 flex-col justify-between rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] p-4 text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.28)]">
+          <div>
+            <span
+              className={`inline-flex w-fit items-center gap-2 rounded-xl border-2 border-[#141D1C] px-3 py-1 font-app text-sm font-extrabold uppercase ${
+                isCorrect ? 'bg-[#B4E391]' : 'bg-[#F29E93]'
+              }`}
+            >
+              {isCorrect ? 'Верно!' : 'Есть ошибка'}
+            </span>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-3.5 py-2.5">
+            <div className="text-[11px] font-bold uppercase text-[#141D1C]/60">
+              Правильный вариант
+            </div>
+            <p className="mt-1 font-app text-[17px] font-bold text-[#141D1C]">
+              {correctedWords.map((word, index) => (
+                <span key={`${task.id}-corrected-${index}`}>
+                  {index === task.errorWordIndex ? (
+                    <span className="rounded-md bg-[#B4E391] px-1.5 py-0.5">{word}</span>
+                  ) : (
+                    word
+                  )}
+                  {index < correctedWords.length - 1 ? ' ' : ''}
+                </span>
+              ))}
+            </p>
+          </div>
+
+          <div className="rounded-xl border-2 border-[#141D1C]/20 bg-[#F7EEDB]/70 px-3.5 py-2.5">
+            <div className="text-[11px] font-bold uppercase text-[#3F6B38]">Правило</div>
+            <p className="mt-1 font-app text-[15px] font-semibold leading-snug text-[#141D1C]">
+              {task.ruleHint}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
       <div className="flex flex-col gap-1.5">
         {messages.map((message, messageIndex) => {
           const isOwn = message.sender === 'user';
@@ -117,7 +166,7 @@ export function FixErrorBoard({
           const words = message.words ?? task.sentenceWords;
 
           const body = isErrorMessage ? (
-            <p className="font-app text-[15px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
               {words.map((word, wordIndex) => {
                 const isErrorWord = wordIndex === task.errorWordIndex;
                 const isRevealed = isErrorWord && showCorrections;
@@ -159,7 +208,7 @@ export function FixErrorBoard({
               {timeLabel(message, false)}
             </p>
           ) : (
-            <p className="font-app text-[15px] font-semibold leading-snug text-[#141D1C]">
+            <p className="font-app text-[17px] font-semibold leading-snug text-[#141D1C]">
               {message.text}
               {timeLabel(message, isOwn)}
             </p>
@@ -181,7 +230,7 @@ export function FixErrorBoard({
               )}
 
               <div
-                className={`min-w-0 max-w-[85%] rounded-2xl border-[3px] border-[#141D1C] px-3 py-1.5 text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] ${
+                className={`min-w-0 max-w-[85%] rounded-2xl border-[3px] border-[#141D1C] px-4 py-2.5 text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] ${
                   isOwn ? 'rounded-br-sm bg-[#DCEEC8]' : 'rounded-bl-sm bg-[#EFE1C6]'
                 }`}
               >
@@ -217,7 +266,7 @@ export function FixErrorBoard({
                 onTap?.();
                 onSelect(option.id);
               }}
-              className={`min-h-[48px] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-3 py-2 font-app text-[17px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+              className={`min-h-[58px] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-4 py-3 font-app text-[18px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
                 option.id,
                 task.correctOptionId,
                 selectedId,
@@ -228,6 +277,8 @@ export function FixErrorBoard({
             </button>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

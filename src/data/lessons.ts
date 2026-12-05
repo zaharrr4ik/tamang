@@ -88,16 +88,9 @@ export const mainLessons: Lesson[] = [
         translation: 'Look, he is starving now!',
         messages: [
           {
-            sender: 'friend',
-            senderName: 'Квакша',
-            senderTag: 'Друг',
+            sender: 'user',
             text: 'Hey! Have you seen Leo today?',
             time: '19:13',
-          },
-          {
-            sender: 'user',
-            text: 'Yeah, we walked by the swamp.',
-            time: '19:14',
           },
           {
             sender: 'friend',
@@ -107,7 +100,7 @@ export const mainLessons: Lesson[] = [
             time: '19:14',
           },
         ],
-        errorMessageIndex: 2,
+        errorMessageIndex: 1,
         sentenceWords: ['Look,', 'he', 'are', 'starving', 'now!'],
         errorWordIndex: 2,
         correctionOptions: [
