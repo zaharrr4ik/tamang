@@ -476,98 +476,75 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           лягушки и граница нижней рабочей зоны (линии ответа) стоят на прежнем
           месте и не сдвигаются при появлении перевода. Облачко при ошибке растёт
           вверх (self-end) в свободную зону под шкалой прогресса. */}
-      <div className="relative z-20 -ml-2 flex h-[39.5vh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9vh]">
-        {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку */}
-        <div
-          aria-hidden="true"
-          className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
-        >
-          <div className="-scale-x-100">
+      {task.type === 'fix_error' ? (
+        /* Диалоговая сцена: два собеседника друг напротив друга. Вся переписка
+           переехала в мессенджер ниже, поэтому облачка на мостике больше нет. */
+        <div className="relative z-20 flex h-[39.5vh] shrink-0 items-end justify-between px-1 pb-[9vh]">
+          {/* Слева — твой персонаж, развёрнут вправо к собеседнику. */}
+          <div
+            aria-hidden="true"
+            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
+          >
+            <div className="-scale-x-100">
+              <div
+                className="sprite-frame pixelated"
+                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
+              />
+            </div>
+          </div>
+
+          {/* Справа — собеседник, смотрит влево; лёгкий сдвиг оттенка,
+              чтобы два героя читались как разные персонажи. */}
+          <div aria-hidden="true" className="shrink-0 hue-rotate-[65deg] saturate-125">
             <div
               className="sprite-frame pixelated"
-              style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 6)}
+              style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
             />
           </div>
         </div>
+      ) : (
+        <div className="relative z-20 -ml-2 flex h-[39.5vh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9vh]">
+          {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку */}
+          <div
+            aria-hidden="true"
+            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
+          >
+            <div className="-scale-x-100">
+              <div
+                className="sprite-frame pixelated"
+                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 6)}
+              />
+            </div>
+          </div>
 
-        {/* Облачко с заданием: только текст фразы, без эмодзи.
-            Внешняя обёртка задаёт максимальную ширину (до правого края экрана),
-            внутренний блок сам подстраивается под текст (w-fit) и переносит
-            длинные фразы на несколько строк (max-w-full). */}
-        <div className="relative -ml-3 min-w-0 flex-1 self-end">
-          <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
-            {/* Хвостик облачка в тон фона и рамки — указывает на рот лягушки */}
-            <span
-              aria-hidden="true"
-              className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
-            />
-            {task.type === 'fix_error' ? (
-              <>
-                {/* Фраза лягушки по словам: тап по ошибочному слову открывает замены. */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {task.sentenceWords.map((word, index) => {
-                    const isErrorWord = index === task.errorWordIndex;
-                    const isRevealed = isErrorWord && (isErrorWordTapped || isAnswerLocked);
-                    const selectedCorrection = isErrorWord
-                      ? task.correctionOptions.find((option) => option.id === selectedWordIds[0])
-                      : undefined;
-                    const showCorrection = isRevealed && selectedCorrection !== undefined;
-                    const tone = !isRevealed
-                      ? 'border-transparent bg-transparent text-[#141D1C]'
-                      : isAnswerLocked
-                        ? isCorrect
-                          ? 'border-[#3F6B38] bg-[#B4E391] text-[#141D1C]'
-                          : 'border-[#8C2D27] bg-[#F29E93] text-[#141D1C]'
-                        : 'border-[#141D1C] bg-[#F7EEDB] text-[#141D1C] ring-2 ring-inset ring-[#EFE1C6]';
-
-                    return (
-                      <button
-                        key={`${task.id}-word-${index}`}
-                        type="button"
-                        disabled={isAnswerLocked}
-                        onClick={() => {
-                          if (isErrorWord) {
-                            playSound('tap');
-                            setTappedErrorTaskId(task.id);
-                            return;
-                          }
-                          vibrate('light');
-                        }}
-                        className={`select-none rounded-lg border-2 px-1.5 py-0.5 font-app text-[17px] font-semibold leading-snug transition-transform active:scale-95 ${tone}`}
-                      >
-                        {showCorrection ? selectedCorrection.text : word}
-                      </button>
-                    );
-                  })}
+          {/* Облачко с заданием: только текст фразы, без эмодзи.
+              Внешняя обёртка задаёт максимальную ширину (до правого края экрана),
+              внутренний блок сам подстраивается под текст (w-fit) и переносит
+              длинные фразы на несколько строк (max-w-full). */}
+          <div className="relative -ml-3 min-w-0 flex-1 self-end">
+            <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
+              {/* Хвостик облачка в тон фона и рамки — указывает на рот лягушки */}
+              <span
+                aria-hidden="true"
+                className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
+              />
+              <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
+                {task.petPhrase}
+              </p>
+              {isWrong && (
+                <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
+                  <p className="font-app text-xs font-medium text-[#141D1C]/70">
+                    Правильный перевод:
+                  </p>
+                  <p className="mt-0.5 font-app text-[15px] font-bold leading-snug text-[#141D1C]">
+                    {task.translation}
+                  </p>
                 </div>
-                {isAnswerLocked && (
-                  <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
-                    <p className="font-app text-xs font-medium leading-snug text-[#141D1C]/75">
-                      {task.ruleHint}
-                    </p>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
-                  {task.petPhrase}
-                </p>
-                {isWrong && (
-                  <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">
-                    <p className="font-app text-xs font-medium text-[#141D1C]/70">
-                      Правильный перевод:
-                    </p>
-                    <p className="mt-0.5 font-app text-[15px] font-bold leading-snug text-[#141D1C]">
-                      {task.translation}
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Нижняя рабочая зона: три отдельных слоя — поле с линиями ответа,
           банк слов по центру и кнопки/фидбэк у нижнего края. Поле ответа сужено
@@ -702,6 +679,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 selectedId={selectedWordIds[0]}
                 status={status}
                 onSelect={selectChoice}
+                onTapErrorWord={() => {
+                  playSound('tap');
+                  setTappedErrorTaskId(task.id);
+                }}
+                onWrongWordTap={() => vibrate('light')}
                 onTap={() => playSound('tap')}
               />
             )}
