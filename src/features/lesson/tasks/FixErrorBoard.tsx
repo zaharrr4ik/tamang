@@ -250,9 +250,10 @@ export function FixErrorBoard({
         })}
       </div>
 
-      {/* Варианты замены — только после тапа по ошибочному слову. */}
-      {showCorrections && (
-        <div className="mt-2 flex flex-wrap gap-2.5 pt-2">
+      {/* Нижний слот фиксированной высоты: место под кнопки замены зарезервировано
+          всегда, чтобы пузыри сообщений не подпрыгивали после тапа по слову. */}
+      {showCorrections ? (
+        <div className="mt-auto flex min-h-[68px] flex-wrap gap-2.5 pt-3">
           {task.correctionOptions.map((option) => (
             <button
               key={option.id}
@@ -274,6 +275,8 @@ export function FixErrorBoard({
             </button>
           ))}
         </div>
+      ) : (
+        <div aria-hidden="true" className="mt-auto min-h-[68px] pt-3" />
       )}
         </>
       )}

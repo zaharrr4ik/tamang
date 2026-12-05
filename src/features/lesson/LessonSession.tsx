@@ -214,14 +214,18 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     vibrate(isCorrectNow ? 'success' : 'error');
   };
 
-  // swipe_check тоже проверяется мгновенно: свайп/тап стороны сразу фиксирует
-  // ответ. Для блица из нескольких карточек SwipeCheckBoard зовёт onSelect
-  // только после последней карточки — итог всего блица.
-  const handleSwipeComplete = (side: 'left' | 'right'): void => {
-    selectChoice(side);
-    const isCorrectNow = checkAnswer();
-    playSound(isCorrectNow ? 'correct' : 'wrong');
-    vibrate(isCorrectNow ? 'success' : 'error');
+  // swipe_check — физическая стопка карточек: каждая верная карта убирается,
+  // неверная уходит в низ стопки. Когда стопка пройдена, задание сразу
+  // завершается и урок автоматически переходит к следующему шагу.
+  const handleSwipeComplete = (): void => {
+    if (task.type !== 'swipe_check') {
+      return;
+    }
+    selectChoice(task.correctSide);
+    checkAnswer();
+    playSound('correct');
+    vibrate('success');
+    nextTask();
   };
 
   const handleNext = (): void => {
@@ -721,9 +725,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             {task.type === 'swipe_check' && (
               <SwipeCheckBoard
                 task={task}
-                selectedId={selectedWordIds[0]}
-                status={status}
-                onSelect={handleSwipeComplete}
+                onWrongCard={() => {
+                  playSound('wrong');
+                  vibrate('error');
+                }}
+                onComplete={handleSwipeComplete}
                 onTap={() => playSound('tap')}
               />
             )}
@@ -735,7 +741,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             ответ проверяется мгновенно при тапе/свайпе. До проверки держим
             распорку той же высоты, чтобы при появлении «Дальше» карточка
             сверху не сдвигалась. */}
-        {isAnswerLocked ? (
+        {isAnswerLocked && task.type !== 'swipe_check' ? (
           <div className="mt-2 flex flex-col gap-4 px-4">
             <button
               type="button"
@@ -747,9 +753,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               Дальше
             </button>
           </div>
-        ) : task.type === 'swipe_check' ||
-          task.type === 'word_intro' ||
-          task.type === 'fix_error' ? (
+        ) : task.type === 'swipe_check' ? (
+          // У стопки карточек свои кнопки «Неверно / Верно» внизу рабочей зоны,
+          // а после последней верной карты задание сразу завершается.
+          <div aria-hidden="true" className="mt-2 min-h-[16px]" />
+        ) : task.type === 'word_intro' || task.type === 'fix_error' ? (
           <div aria-hidden="true" className="mt-2 min-h-[58px]" />
         ) : (
           <div className="mt-2 flex flex-col gap-4 px-4">
