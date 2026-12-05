@@ -1,8 +1,7 @@
 /**
- * Контракт типов приложения (заморожен Lead-ом).
+ * Контракт типов приложения.
  *
  * Правила:
- *  - Этот файл — единый источник доменных типов. Изменения только через Lead.
  *  - Здесь НЕТ реализации: только типы и константы.
  *  - Импорт из любого места: `import type { Lesson } from '@/types'`.
  */
@@ -119,6 +118,21 @@ export interface ContextChoiceTask extends BaseLessonTask {
   correctOptionId: string;
 }
 
+/** Сообщение в чате задания `fix_error`. */
+export interface ChatMessage {
+  sender: 'friend' | 'user';
+  /** Имя отправителя в шапке пузыря (для friend, например «Квакша»). */
+  senderName?: string;
+  /** Статус/тег справа в шапке пузыря (опционально, например «Болото»). */
+  senderTag?: string;
+  /** Текст сообщения (если это сообщение не содержит ошибку). */
+  text?: string;
+  /** Слова сообщения, если именно в нём спрятана ошибка. */
+  words?: string[];
+  /** Время отправки в правом нижнем углу пузыря (например, «19:13»). */
+  time: string;
+}
+
 /** 4. Поправь косяк лягушки: тап по ошибочному слову в баббле -> выбор замены -> микро-правило. */
 export interface FixErrorTask extends BaseLessonTask {
   type: 'fix_error';
@@ -126,6 +140,10 @@ export interface FixErrorTask extends BaseLessonTask {
   sentenceWords: string[];
   /** Индекс слова с ошибкой в `sentenceWords` (0-based). */
   errorWordIndex: number;
+  /** Переписка из 3 сообщений (опционально, старые задания без неё). */
+  messages?: ChatMessage[];
+  /** Индекс сообщения в `messages`, в котором находится `errorWordIndex`. */
+  errorMessageIndex?: number;
   /** 2–3 варианта замены ошибочного слова. */
   correctionOptions: ChoiceOption[];
   /** ID правильного варианта из `correctionOptions`. */
