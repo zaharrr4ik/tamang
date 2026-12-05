@@ -718,10 +718,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         )}
 
         {/* Слой 3: кнопки — в нижней части, шире верхних слоёв.
-            Для word_intro панель не нужна: ответ проверяется мгновенно при тапе
-            по варианту, а после него на этом месте появляется «Дальше». */}
+            Для word_intro кнопка «Проверить» не нужна: ответ проверяется мгновенно
+            при тапе по варианту. До проверки держим распорку той же высоты, чтобы
+            при появлении «Дальше» карточка сверху не сдвигалась. */}
         {isAnswerLocked || task.type !== 'word_intro' ? (
-          <div className="flex flex-col gap-4 px-4">
+          <div className="mt-2 flex flex-col gap-4 px-4">
             {isAnswerLocked ? (
               <button
                 type="button"
@@ -774,7 +775,9 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
               </div>
             )}
           </div>
-        ) : null}
+        ) : (
+          <div aria-hidden="true" className="mt-2 min-h-[58px]" />
+        )}
       </div>
     </LessonStage>
   );
