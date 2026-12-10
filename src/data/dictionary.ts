@@ -5,6 +5,8 @@
  * Неделимые фразы ищутся жадно (окна от 4 до 2 слов), затем отдельные слова.
  */
 
+import type { LessonDictionary } from '@/types';
+
 /** Неделимые фразы. Ключи — в нижнем регистре, без крайних знаков препинания. */
 export const PHRASE_TRANSLATIONS: Record<string, string> = {
   "i'm starving": "я умираю с голоду",
@@ -175,6 +177,49 @@ export function normalizeLookupKey(raw: string): string {
     .trim();
 }
 
+/** Активный словарь текущего урока (кладётся поверх базового при старте). */
+let activeLessonPhrases: Record<string, string> = {};
+let activeLessonWords: Record<string, string> = {};
+/** Растёт при каждой смене словаря — чтобы потребители пересобрали токены. */
+let dictionaryRevision = 0;
+
+function normalizeDictionary(source?: Record<string, string>): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!source) {
+    return result;
+  }
+  for (const [rawKey, translation] of Object.entries(source)) {
+    const key = normalizeLookupKey(rawKey);
+    if (key && typeof translation === 'string' && translation.trim().length > 0) {
+      result[key] = translation;
+    }
+  }
+  return result;
+}
+
+/**
+ * Регистрирует словарь урока поверх базового. Вызывается при старте любого
+ * (в том числе JSON) урока; без аргумента очищает активный словарь.
+ */
+export function registerLessonDictionary(dict?: LessonDictionary): void {
+  activeLessonPhrases = normalizeDictionary(dict?.phrases);
+  activeLessonWords = normalizeDictionary(dict?.words);
+  dictionaryRevision += 1;
+}
+
+/** Версия активного словаря: меняется при `registerLessonDictionary`. */
+export function getLessonDictionaryRevision(): number {
+  return dictionaryRevision;
+}
+
+function lookupPhrase(key: string): string | undefined {
+  return activeLessonPhrases[key] ?? PHRASE_TRANSLATIONS[key];
+}
+
+function lookupWord(key: string): string | undefined {
+  return activeLessonWords[key] ?? WORD_TRANSLATIONS[key];
+}
+
 type Atom = { text: string; isSpace: boolean };
 
 interface TokenizeContext {
@@ -248,7 +293,7 @@ function tokenizePlainText(text: string, context: TokenizeContext): TextToken[] 
       if (!phrase) continue;
 
       const key = phrase.words.map((word) => normalizeLookupKey(word)).join(" ");
-      const translation = PHRASE_TRANSLATIONS[key];
+      const translation = lookupPhrase(key);
       if (!key || !translation) continue;
 
       tokens.push({
@@ -267,7 +312,7 @@ function tokenizePlainText(text: string, context: TokenizeContext): TextToken[] 
     tokens.push({
       id: context.nextId(),
       text: atom.text,
-      translation: key ? WORD_TRANSLATIONS[key] : undefined,
+      translation: key ? lookupWord(key) : undefined,
     });
     index += 1;
   }
@@ -353,7 +398,7 @@ export function tokenizeWordArray(words: string[]): TextToken[] {
 
       const windowWords = words.slice(index, end + 1);
       const key = windowWords.map((word) => normalizeLookupKey(word)).join(" ");
-      const translation = PHRASE_TRANSLATIONS[key];
+      const translation = lookupPhrase(key);
       if (!key || !translation) continue;
 
       tokens.push({
@@ -374,7 +419,7 @@ export function tokenizeWordArray(words: string[]): TextToken[] {
     tokens.push({
       id: nextId(),
       text: words[index],
-      translation: key ? WORD_TRANSLATIONS[key] : undefined,
+      translation: key ? lookupWord(key) : undefined,
       wordStartIndex: index,
       wordEndIndex: index,
     });

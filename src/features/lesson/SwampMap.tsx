@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
@@ -15,6 +16,7 @@ import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import swampBgUrl from '@/assets/icons/fn2.png';
 import { useLessonStore, usePetStore, useSettingsStore, useUiStore } from '@/store';
+import { parseLessonsFromJson } from '@/data/lessonJson';
 import type { BonusLessonStatus, Lesson, LessonStars } from '@/types';
 
 /** Три звезды над пройденным узлом: заполненные жёлтые и пустые серые. */
@@ -264,10 +266,15 @@ export function SwampMap() {
   const unlockedBonusIds = useLessonStore((state) => state.unlockedBonusIds);
   const bonusLessonStatus = useLessonStore((state) => state.bonusLessonStatus);
   const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
+  const importCustomLessons = useLessonStore((state) => state.importCustomLessons);
   const keys = usePetStore((state) => state.keys);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
+  // Импорт JSON-уроков: скрытый input, уведомление об успехе и список ошибок.
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -441,6 +448,41 @@ export function SwampMap() {
     startLesson(lesson.id);
   };
 
+  // Успешное уведомление само скрывается, чтобы не заслонять карту.
+  useEffect(() => {
+    if (importNotice === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => setImportNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [importNotice]);
+
+  /** Читает выбранный JSON-файл: валидирует уроки и сохраняет их в store. */
+  const handleFileImport = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    // Сбрасываем input, чтобы повторный выбор того же файла снова срабатывал.
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    try {
+      const rawJson = await file.text();
+      const result = parseLessonsFromJson(rawJson);
+      if (!result.ok) {
+        setImportNotice(null);
+        setImportErrors(result.errors);
+        return;
+      }
+      importCustomLessons(result.lessons);
+      setImportErrors([]);
+      setImportNotice(`Загружено уроков: ${result.lessons.length}`);
+    } catch {
+      setImportNotice(null);
+      setImportErrors(['Не удалось прочитать файл. Попробуй выбрать JSON ещё раз.']);
+    }
+  };
+
   return (
     <div
       ref={scrollRef}
@@ -477,7 +519,69 @@ export function SwampMap() {
           <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-lg font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
             {chapterTitle}
           </h1>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Импортировать уроки из JSON"
+            className="flex h-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px]"
+          >
+            + JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(event) => {
+              void handleFileImport(event);
+            }}
+          />
         </header>
+
+        {/* Импорт JSON: успех и понятная плашка с ошибками валидации. */}
+        {importNotice !== null && (
+          <div
+            role="status"
+            className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-sm font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
+          >
+            <span aria-hidden="true">✓</span>
+            <span className="min-w-0 flex-1">{importNotice}</span>
+            <button
+              type="button"
+              aria-label="Скрыть уведомление"
+              onClick={() => setImportNotice(null)}
+              className="shrink-0 font-display text-base leading-none"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {importErrors.length > 0 && (
+          <div
+            role="alert"
+            className="mx-3 mb-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#F7D9D2] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#8C2D27] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
+          >
+            <div className="flex items-start gap-2">
+              <span className="min-w-0 flex-1 font-bold">
+                JSON не загружен: исправь ошибки и попробуй снова.
+              </span>
+              <button
+                type="button"
+                aria-label="Закрыть список ошибок"
+                onClick={() => setImportErrors([])}
+                className="shrink-0 font-display text-base leading-none text-[#141D1C]"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              {importErrors.map((error, index) => (
+                <li key={`${index}-${error}`}>{error}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Карта: узлы в контейнере фиксированной ширины, чтобы путь не разъезжался на экранах */}
         <div className="relative mx-auto w-full max-w-[420px] px-4 pb-8 pt-10">

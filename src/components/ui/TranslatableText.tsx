@@ -9,7 +9,10 @@ import {
 import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
-import { tokenizeTranslatableText } from "@/data/dictionary";
+import {
+  getLessonDictionaryRevision,
+  tokenizeTranslatableText,
+} from "@/data/dictionary";
 import type { TextToken } from "@/data/dictionary";
 
 export interface TranslatableTextProps {
@@ -41,7 +44,11 @@ export function TranslatableText({
   disabled = false,
   onTokenTap,
 }: TranslatableTextProps) {
-  const tokens = useMemo(() => tokenizeTranslatableText(text), [text]);
+  const tokens = useMemo(
+    () => tokenizeTranslatableText(text),
+    // Версия словаря меняется при старте урока — пересобираем токены с новыми переводами.
+    [text, getLessonDictionaryRevision()],
+  );
   const [active, setActive] = useState<ActiveToken | null>(null);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);

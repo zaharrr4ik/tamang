@@ -12,13 +12,16 @@ import type {
 import {
   LESSON_CORRECT_MOOD_GAIN,
   bonusLessons,
-  lessons as allLessons,
   mainLessons,
 } from '@/data/lessons';
+import { registerLessonDictionary } from '@/data/dictionary';
 import { usePetStore } from './petStore';
 
 /** Ключ persist-хранилища прогресса уроков. */
 export const LESSON_STORE_KEY = 'tamang.lesson-progress';
+
+/** Ключ localStorage с пользовательскими JSON-уроками. */
+export const CUSTOM_LESSONS_STORAGE_KEY = 'tamang_custom_lessons_v1';
 
 /** Базовая награда за урок по количеству звёзд. */
 const LESSON_REWARDS: Record<LessonStars, { xp: number; coins: number; keys: number }> = {
@@ -26,6 +29,91 @@ const LESSON_REWARDS: Record<LessonStars, { xp: number; coins: number; keys: num
   2: { keys: 1, coins: 2, xp: 12 },
   1: { keys: 0, coins: 1, xp: 10 },
 };
+
+/** Похож ли объект на урок: минимальная проверка для данных из localStorage. */
+function isLessonLike(value: unknown): value is Lesson {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const candidate = value as Partial<Lesson>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.title === 'string' &&
+    Array.isArray(candidate.tasks)
+  );
+}
+
+/** Читает пользовательские уроки из localStorage; при любой ошибке — пустой список. */
+function loadCustomLessons(): Lesson[] {
+  if (typeof localStorage === 'undefined') {
+    return [];
+  }
+  try {
+    const raw = localStorage.getItem(CUSTOM_LESSONS_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(isLessonLike);
+  } catch {
+    return [];
+  }
+}
+
+/** Сохраняет пользовательские уроки в localStorage под стабильным ключом. */
+function saveCustomLessons(lessons: Lesson[]): void {
+  if (typeof localStorage === 'undefined') {
+    return;
+  }
+  try {
+    localStorage.setItem(CUSTOM_LESSONS_STORAGE_KEY, JSON.stringify(lessons));
+  } catch {
+    // Квота/приватный режим: молча продолжаем, уроки останутся в памяти сессии.
+  }
+}
+
+/** Сортировка по order: уроки с явным order идут первыми по возрастанию. */
+function sortLessonsByOrder(lessons: Lesson[]): Lesson[] {
+  const ordered: Lesson[] = [];
+  const rest: Lesson[] = [];
+  lessons.forEach((lesson) => {
+    if (typeof lesson.order === 'number') {
+      ordered.push(lesson);
+    } else {
+      rest.push(lesson);
+    }
+  });
+  ordered.sort((a, b) => (a.order as number) - (b.order as number));
+  return [...ordered, ...rest];
+}
+
+/**
+ * Объединяет встроенные основные уроки с пользовательскими: урок с тем же id
+ * заменяет встроенный, новые добавляются в конец (и сортируются по order).
+ */
+function mergeLessons(customLessons: Lesson[]): Lesson[] {
+  const byId = new Map<string, Lesson>();
+  mainLessons.forEach((lesson) => byId.set(lesson.id, lesson));
+  customLessons.forEach((lesson) => byId.set(lesson.id, lesson));
+  return sortLessonsByOrder([...byId.values()]);
+}
+
+/** Ищет урок по id среди основных (включая custom) и бонусных. */
+function findLessonById(
+  state: Pick<LessonStoreState, 'lessons' | 'bonusLessons'>,
+  lessonId: string | null,
+): Lesson | undefined {
+  if (!lessonId) {
+    return undefined;
+  }
+  return (
+    state.lessons.find((lesson) => lesson.id === lessonId) ??
+    state.bonusLessons.find((lesson) => lesson.id === lessonId)
+  );
+}
 
 /**
  * Состояние модуля уроков: текущая сессия (задание + статусы) и прогресс прохождения.
@@ -36,6 +124,8 @@ export interface LessonStoreState {
   lessons: Lesson[];
   /** Бонусные уроки — ответвления от основных кувшинок (источник данных, не меняется). */
   bonusLessons: Lesson[];
+  /** Пользовательские уроки, загруженные из JSON (персистятся в localStorage). */
+  customLessons: Lesson[];
   /** id текущего урока; null — сессия не открыта. */
   currentLessonId: string | null;
   /** Выбранные слова в порядке сборки ответа. */
@@ -97,6 +187,10 @@ export interface LessonStoreState {
   unlockBonusLesson(lessonId: string, keyCost: number): boolean;
   /** Полный сброс прогресса уроков. */
   resetProgress(): void;
+  /** Импорт JSON-уроков: обновляет существующие по id и добавляет новые. */
+  importCustomLessons(lessons: Lesson[]): void;
+  /** Удалить пользовательский урок по id (встроенный вернётся в исходном виде). */
+  removeCustomLesson(lessonId: string): void;
 }
 
 /** Что сохраняется в localStorage: прогресс основных и бонусных уроков. */
@@ -234,11 +328,14 @@ function migratePersistedState(persisted: unknown): LessonPersistedState {
   return { completedLessonIds, lessonStars, unlockedBonusIds, bonusLessonStatus };
 }
 
+const initialCustomLessons = loadCustomLessons();
+
 export const useLessonStore = create<LessonStoreState>()(
   persist(
     (set, get) => ({
-      lessons: mainLessons,
+      lessons: mergeLessons(initialCustomLessons),
       bonusLessons,
+      customLessons: initialCustomLessons,
       ...IDLE_SESSION,
       completedLessonIds: [],
       lessonStars: {},
@@ -246,18 +343,21 @@ export const useLessonStore = create<LessonStoreState>()(
       bonusLessonStatus: {},
 
       startLesson: (lessonId) => {
-        const { completedLessonIds } = get();
-        const requested = lessonId
-          ? allLessons.find((lesson) => lesson.id === lessonId)
-          : undefined;
+        const state = get();
+        const { completedLessonIds, lessons } = state;
+        const requested = lessonId ? findLessonById(state, lessonId) : undefined;
         const fallback =
-          mainLessons.find((lesson) => !completedLessonIds.includes(lesson.id)) ?? mainLessons[0];
+          lessons.find((lesson) => !completedLessonIds.includes(lesson.id)) ?? lessons[0];
         const target = requested ?? fallback;
 
         if (!target) {
+          registerLessonDictionary(undefined);
           set({ ...IDLE_SESSION });
           return;
         }
+
+        // Словарь урока сразу активен: все его слова переводятся при тапе.
+        registerLessonDictionary(target.dictionary);
 
         set({
           currentLessonId: target.id,
@@ -282,7 +382,7 @@ export const useLessonStore = create<LessonStoreState>()(
         if (status === 'correct' || status === 'wrong' || status === 'completed') {
           return;
         }
-        const lesson = allLessons.find((item) => item.id === currentLessonId);
+        const lesson = findLessonById(get(), currentLessonId);
         const task = lesson ? getCurrentTask(lesson, currentTaskIndex) : undefined;
         // Сборка слов доступна только заданиям-конструкторам; у заданий-выборов
         // нет words, и их ответ задаётся через selectChoice.
@@ -310,7 +410,7 @@ export const useLessonStore = create<LessonStoreState>()(
         if (status === 'correct' || status === 'wrong' || status === 'completed') {
           return;
         }
-        const lesson = allLessons.find((item) => item.id === currentLessonId);
+        const lesson = findLessonById(get(), currentLessonId);
         const task = lesson ? getCurrentTask(lesson, currentTaskIndex) : undefined;
         if (!task) {
           return;
@@ -350,9 +450,7 @@ export const useLessonStore = create<LessonStoreState>()(
 
       checkAnswer: () => {
         const state = get();
-        const lesson = state.currentLessonId
-          ? allLessons.find((item) => item.id === state.currentLessonId)
-          : undefined;
+        const lesson = findLessonById(state, state.currentLessonId);
         const task = lesson ? getCurrentTask(lesson, state.currentTaskIndex) : undefined;
         if (!lesson || !task) {
           return false;
@@ -393,9 +491,7 @@ export const useLessonStore = create<LessonStoreState>()(
           return;
         }
 
-        const lesson = state.currentLessonId
-          ? allLessons.find((item) => item.id === state.currentLessonId)
-          : undefined;
+        const lesson = findLessonById(state, state.currentLessonId);
         if (!lesson) {
           return;
         }
@@ -547,14 +643,15 @@ export const useLessonStore = create<LessonStoreState>()(
 
       nextLesson: () => {
         const state = get();
+        const lessons = state.lessons;
         const currentIndex = state.currentLessonId
-          ? mainLessons.findIndex((lesson) => lesson.id === state.currentLessonId)
+          ? lessons.findIndex((lesson) => lesson.id === state.currentLessonId)
           : -1;
         // Ищем после текущего урока, затем по кругу — чтобы не потерять незавершённые ранее.
         const ordered =
           currentIndex >= 0
-            ? [...mainLessons.slice(currentIndex + 1), ...mainLessons.slice(0, currentIndex)]
-            : mainLessons;
+            ? [...lessons.slice(currentIndex + 1), ...lessons.slice(0, currentIndex)]
+            : lessons;
         const next = ordered.find((lesson) => !state.completedLessonIds.includes(lesson.id));
 
         if (!next) {
@@ -574,9 +671,11 @@ export const useLessonStore = create<LessonStoreState>()(
           elapsedSeconds: 0,
           lastReward: null,
         });
+        registerLessonDictionary(next.dictionary);
       },
 
       exitLesson: () => {
+        registerLessonDictionary(undefined);
         set({ ...IDLE_SESSION });
       },
 
@@ -594,6 +693,7 @@ export const useLessonStore = create<LessonStoreState>()(
       },
 
       resetProgress: () => {
+        registerLessonDictionary(undefined);
         set({
           ...IDLE_SESSION,
           completedLessonIds: [],
@@ -601,6 +701,25 @@ export const useLessonStore = create<LessonStoreState>()(
           unlockedBonusIds: [],
           bonusLessonStatus: {},
         });
+      },
+
+      importCustomLessons: (incomingLessons) => {
+        if (incomingLessons.length === 0) {
+          return;
+        }
+        const byId = new Map<string, Lesson>(
+          get().customLessons.map((lesson) => [lesson.id, lesson]),
+        );
+        incomingLessons.forEach((lesson) => byId.set(lesson.id, lesson));
+        const customLessons = [...byId.values()];
+        saveCustomLessons(customLessons);
+        set({ customLessons, lessons: mergeLessons(customLessons) });
+      },
+
+      removeCustomLesson: (lessonId) => {
+        const customLessons = get().customLessons.filter((lesson) => lesson.id !== lessonId);
+        saveCustomLessons(customLessons);
+        set({ customLessons, lessons: mergeLessons(customLessons) });
       },
     }),
     {

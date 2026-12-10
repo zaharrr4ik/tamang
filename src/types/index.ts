@@ -61,6 +61,21 @@ export interface WordToken {
   text: string;
 }
 
+/** Медиа-слой задания: задел под визуальный редактор PNG-картинок и анимаций. */
+export interface TaskMedia {
+  imageUrl?: string;
+  animation?: string;
+  x?: number;
+  y?: number;
+  scale?: number;
+}
+
+/** Словарь конкретного урока: фразы и отдельные слова (ключи — как в тексте). */
+export interface LessonDictionary {
+  phrases?: Record<string, string>;
+  words?: Record<string, string>;
+}
+
 /** Статус отдельного задания внутри урока (для шкалы прогресса и круга исправления). */
 export type LessonTaskStatus = 'pending' | 'correct' | 'wrong';
 
@@ -87,6 +102,8 @@ interface BaseLessonTask {
   translation: string;
   /** Опциональная эмоция лягушки на экране задания. */
   petExpression?: PetExpression;
+  /** Медиа задания: картинка/анимация и её позиция (визуальный редактор — позже). */
+  media?: TaskMedia;
 }
 
 /** 1. Знакомство / карточка-разогрев: новое слово/фраза + 2–3 кнопки перевода. */
@@ -209,6 +226,20 @@ export interface Lesson {
   anchorLessonId?: string;
   /** Стоимость разблокировки бонусного урока в ключиках. */
   keyCost?: number;
+  /** Словарь урока: сразу активен при старте (поверх базового словаря). */
+  dictionary?: LessonDictionary;
+  /** Позиция урока на карте/в списке; если не задана — порядок по умолчанию. */
+  order?: number;
+}
+
+/**
+ * Формат корневого JSON-файла урока: одиночный урок, массив уроков
+ * либо обёртка `{ lesson }` / `{ lessons }`.
+ */
+export interface LessonJsonFile {
+  version?: number;
+  lesson?: Lesson;
+  lessons?: Lesson[];
 }
 
 /** Количество звёзд за урок: 1 — базовая, 3 — максимальная. */
