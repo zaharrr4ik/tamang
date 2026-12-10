@@ -22,6 +22,7 @@ export interface TranslatableTextProps {
 interface ActiveToken {
   token: TextToken;
   anchor: HTMLElement;
+  clickY: number;
 }
 
 interface PopoverCoords {
@@ -62,7 +63,7 @@ export function TranslatableText({
       return;
     }
 
-    setActive({ token, anchor: event.currentTarget });
+    setActive({ token, anchor: event.currentTarget, clickY: event.clientY });
   };
 
   useLayoutEffect(() => {
@@ -80,7 +81,13 @@ export function TranslatableText({
 
     const popoverWidth = Math.min(popover.getBoundingClientRect().width, maxWidth);
     const halfWidth = popoverWidth / 2;
-    const anchorRect = active.anchor.getBoundingClientRect();
+    const rects = Array.from(active.anchor.getClientRects());
+    const anchorRect =
+      rects.find(
+        (rect) => active.clickY >= rect.top - 4 && active.clickY <= rect.bottom + 4,
+      ) ??
+      rects[0] ??
+      active.anchor.getBoundingClientRect();
     const desiredCenter = anchorRect.left + anchorRect.width / 2;
 
     const minCenter = 12 + halfWidth;
@@ -145,7 +152,7 @@ export function TranslatableText({
         return (
           <span
             key={token.id}
-            className={token.translation ? "cursor-pointer" : undefined}
+            className={token.translation ? "cursor-pointer font-extrabold" : undefined}
             onClick={(event) => handleTokenClick(token, event)}
           >
             {token.text}
@@ -158,7 +165,7 @@ export function TranslatableText({
             <div
               ref={popoverRef}
               role="tooltip"
-              className="fixed z-[120] max-w-md rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3.5 py-2 font-app text-[15px] font-bold leading-snug text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.28)]"
+              className="fixed z-[120] max-w-md rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3.5 py-2 font-app text-[17px] font-bold leading-snug text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.28)]"
               style={{
                 left: coords ? coords.left : 0,
                 bottom: coords ? coords.bottom : 0,

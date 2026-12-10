@@ -564,7 +564,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 aria-hidden="true"
                 className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
               />
-              <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
+              <p className="min-w-0 font-app text-[19px] font-semibold leading-snug">
                 <TranslatableText text={task.petPhrase} />
               </p>
               {isWrong && (
