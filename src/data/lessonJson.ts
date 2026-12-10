@@ -340,6 +340,15 @@ function validateLesson(
   if (rawLesson.order !== undefined && typeof rawLesson.order !== 'number') {
     errors.push(`${lessonLabel}: order должен быть числом.`);
   }
+  if (rawLesson.afterLessonId !== undefined && !isNonEmptyString(rawLesson.afterLessonId)) {
+    errors.push(`${lessonLabel}: afterLessonId должен быть непустой строкой.`);
+  }
+  if (rawLesson.mapX !== undefined) {
+    const mapX = rawLesson.mapX;
+    if (typeof mapX !== 'number' || !Number.isFinite(mapX) || mapX < 20 || mapX > 268) {
+      errors.push(`${lessonLabel}: mapX должен быть конечным числом от 20 до 268.`);
+    }
+  }
 
   if (errors.length !== errorCountBefore) {
     return null;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
@@ -233,22 +233,15 @@ const BONUS_LEFT_CENTER_X = BONUS_LILY_SIZE_PX / 2 - BONUS_EDGE_SHIFT_PX;
 const BONUS_RIGHT_CENTER_X =
   MAP_WIDTH_PX + BONUS_EDGE_SHIFT_PX - BONUS_LILY_SIZE_PX / 2;
 
-/** Tailwind-смещение узла, совпадающее с его X-координатой из getNodeX. */
-function getNodeOffsetClass(index: number): string {
-  const x = getNodeX(index);
-  if (x === 144) {
-    return 'translate-x-0';
+/** Tailwind-смещение узла больше не нужно: позиция задаётся через `left: nodeX`. */
+function getNodeAnchorX(nodeX: number): NodeAnchorX {
+  if (nodeX < 120) {
+    return 'left';
   }
-  return x === 104 ? '-translate-x-10' : 'translate-x-10';
-}
-
-/** Привязка окошка к строке: слева / по центру / справа — по X-координате узла. */
-function getNodeAnchorX(index: number): NodeAnchorX {
-  const x = getNodeX(index);
-  if (x === 144) {
-    return 'center';
+  if (nodeX > 168) {
+    return 'right';
   }
-  return x === 104 ? 'left' : 'right';
+  return 'center';
 }
 
 /**
@@ -267,10 +260,22 @@ export function SwampMap() {
   const bonusLessonStatus = useLessonStore((state) => state.bonusLessonStatus);
   const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
   const importCustomLessons = useLessonStore((state) => state.importCustomLessons);
+  const updateLessonPlacement = useLessonStore((state) => state.updateLessonPlacement);
   const keys = usePetStore((state) => state.keys);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
+  // Режим правки карты: перетаскивание кувшинок по X и настройка позиции на тропе.
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  // Активное перетаскивание кувшинки: отличаем drag (> 5px) от тапа.
+  const dragRef = useRef<{
+    lessonId: string;
+    startClientX: number;
+    startMapX: number;
+    moved: boolean;
+    pointerId: number;
+  } | null>(null);
   // Импорт JSON-уроков: скрытый input, уведомление об успехе и список ошибок.
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -365,7 +370,12 @@ export function SwampMap() {
   const pathD = useMemo(() => {
     const nodes = routeItems
       .map((item, slotIndex) => {
-        const x = item.type === 'lesson' ? getNodeX(item.lessonIndex) : 144;
+        const x =
+          item.type === 'lesson'
+            ? typeof item.lesson.mapX === 'number'
+              ? item.lesson.mapX
+              : getNodeX(item.lessonIndex)
+            : 144;
         const y = nodeCenters[slotIndex];
         return `${slotIndex === 0 ? 'M' : 'L'} ${x} ${y}`;
       })
@@ -483,6 +493,91 @@ export function SwampMap() {
     }
   };
 
+  /** Урок, для которого открыто окошко настройки позиции в режиме правки карты. */
+  const editLesson =
+    editingLessonId !== null
+      ? (lessons.find((lesson) => lesson.id === editingLessonId) ?? null)
+      : null;
+  const editLessonIndex =
+    editLesson !== null ? lessons.findIndex((lesson) => lesson.id === editLesson.id) : -1;
+  const editLessonX =
+    editLesson !== null
+      ? typeof editLesson.mapX === 'number'
+        ? editLesson.mapX
+        : getNodeX(editLessonIndex)
+      : 0;
+
+  /** Скачивает актуальный урок (со всеми полями, включая mapX/afterLessonId) как JSON. */
+  const handleDownloadLessonJson = (): void => {
+    if (editLesson === null) {
+      return;
+    }
+    const payload = { version: 1, lesson: editLesson };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${editLesson.id}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  /** Начало перетаскивания кувшинки в режиме правки карты. */
+  const handleNodePointerDown = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    lesson: Lesson,
+    nodeX: number,
+  ): void => {
+    if (!isEditMode) {
+      return;
+    }
+    dragRef.current = {
+      lessonId: lesson.id,
+      startClientX: event.clientX,
+      startMapX: nodeX,
+      moved: false,
+      pointerId: event.pointerId,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  /** Горизонтальный drag: mapX пересчитывается с шагом 4px в пределах 36..252. */
+  const handleNodePointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    const delta = event.clientX - drag.startClientX;
+    if (Math.abs(delta) > 5) {
+      drag.moved = true;
+    }
+    if (!drag.moved) {
+      return;
+    }
+    const nextX = Math.min(252, Math.max(36, Math.round((drag.startMapX + delta) / 4) * 4));
+    updateLessonPlacement(drag.lessonId, { mapX: nextX });
+  };
+
+  /** Конец drag: обычный тап (сдвиг <= 5px) открывает настройку позиции урока. */
+  const handleNodePointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    const wasDrag = drag.moved;
+    dragRef.current = null;
+    if (!wasDrag) {
+      setEditingLessonId(drag.lessonId);
+    }
+  };
+
   return (
     <div
       ref={scrollRef}
@@ -526,6 +621,21 @@ export function SwampMap() {
             className="flex h-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px]"
           >
             + JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsEditMode((value) => !value);
+              setSelectedNode(null);
+              setEditingLessonId(null);
+            }}
+            aria-pressed={isEditMode}
+            aria-label="Режим редактирования карты"
+            className={`flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] pb-1 font-display text-xl leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px] ${
+              isEditMode ? 'bg-[#8ED462]' : 'bg-[#EFE1C6]'
+            }`}
+          >
+            ✎
           </button>
           <input
             ref={fileInputRef}
@@ -580,6 +690,71 @@ export function SwampMap() {
                 <li key={`${index}-${error}`}>{error}</li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {/* Режим правки карты: подсказка + компактная настройка позиции урока. */}
+        {isEditMode && (
+          <div
+            role="status"
+            className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
+          >
+            <span aria-hidden="true">✎</span>
+            <span className="min-w-0 flex-1">
+              Режим карты: тяни кувшинку влево-вправо, тапни чтобы выбрать место и скачать JSON
+            </span>
+          </div>
+        )}
+
+        {editLesson !== null && (
+          <div className="mx-3 mb-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 font-app text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
+            <div className="flex items-center gap-2">
+              <h2 className="min-w-0 flex-1 truncate text-sm font-bold">{editLesson.title}</h2>
+              <button
+                type="button"
+                aria-label="Закрыть настройку урока"
+                onClick={() => setEditingLessonId(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-base leading-none active:translate-y-[1px]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <label className="mt-2 block text-[11px] font-semibold uppercase leading-none text-[#141D1C]/60">
+              Позиция на тропе
+              <select
+                value={editLesson.afterLessonId ?? ''}
+                onChange={(event) =>
+                  updateLessonPlacement(editLesson.id, {
+                    afterLessonId: event.target.value,
+                  })
+                }
+                className="mt-1 block w-full rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-semibold leading-tight text-[#141D1C]"
+              >
+                <option value="">По умолчанию</option>
+                <option value="__start__">В самое начало</option>
+                {lessons
+                  .filter((item) => item.id !== editLesson.id)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {`После: ${item.title}`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <div className="mt-2 flex items-center gap-2">
+              <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-bold leading-none">
+                X: {editLessonX}px
+              </span>
+              <button
+                type="button"
+                onClick={handleDownloadLessonJson}
+                className="ml-auto rounded-xl border-2 border-[#141D1C] bg-[#8ED462] px-3 py-1.5 font-app text-sm font-bold leading-none text-[#141D1C] active:translate-y-[1px]"
+              >
+                Скачать JSON
+              </button>
+            </div>
           </div>
         )}
 
@@ -641,10 +816,14 @@ export function SwampMap() {
               }
 
               const { lesson, lessonIndex } = item;
+              // X-координата центра кувшинки: сохранённая mapX либо змейка по умолчанию.
+              const nodeX =
+                typeof lesson.mapX === 'number' ? lesson.mapX : getNodeX(lessonIndex);
               const isCompleted = lessonIndex < activeIndex;
               const isActive = lessonIndex === activeIndex;
               const isLocked = lessonIndex > activeIndex;
-              const isClickable = lessonIndex <= activeIndex;
+              // В режиме правки доступны все кувшинки, включая заблокированные.
+              const isClickable = isEditMode || lessonIndex <= activeIndex;
               const attachedBonuses = bonusLessons.filter(
                 (bonus) => bonus.anchorLessonId === lesson.id,
               );
@@ -746,12 +925,20 @@ export function SwampMap() {
                         : undefined
                     }
                     disabled={!isClickable}
+                    onPointerDown={
+                      isEditMode
+                        ? (event) => handleNodePointerDown(event, lesson, nodeX)
+                        : undefined
+                    }
+                    onPointerMove={isEditMode ? handleNodePointerMove : undefined}
+                    onPointerUp={isEditMode ? handleNodePointerUp : undefined}
+                    onPointerCancel={isEditMode ? handleNodePointerUp : undefined}
                     onClick={
-                      isClickable
+                      isClickable && !isEditMode
                         ? () =>
                             setSelectedNode({
                               lesson,
-                              anchorX: getNodeAnchorX(lessonIndex),
+                              anchorX: getNodeAnchorX(nodeX),
                               isPathLocked: false,
                             })
                         : undefined
@@ -763,11 +950,10 @@ export function SwampMap() {
                           ? `${lesson.title}: текущий урок`
                           : `${lesson.title}: урок заблокирован`
                     }
-                    className={`relative shrink-0 ${
+                    style={{ left: nodeX, touchAction: isEditMode ? 'pan-y' : undefined }}
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 shrink-0 ${
                       isActive ? 'h-24 w-24' : 'h-20 w-20'
-                    } ${getNodeOffsetClass(lessonIndex)} ${
-                      isClickable ? 'cursor-pointer' : ''
-                    }`}
+                    } ${isClickable ? 'cursor-pointer' : ''}`}
                   >
                     {/* Пройденный урок: кувшинка и столько звёзд, сколько заработано. */}
                     {isCompleted && (

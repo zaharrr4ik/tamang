@@ -93,12 +93,39 @@ function sortLessonsByOrder(lessons: Lesson[]): Lesson[] {
 /**
  * Объединяет встроенные основные уроки с пользовательскими: урок с тем же id
  * заменяет встроенный, новые добавляются в конец (и сортируются по order).
+ * Уроки с `afterLessonId` вставляются сразу после указанного урока
+ * (`__start__` — в начало, ненайденный id — в конец).
  */
 function mergeLessons(customLessons: Lesson[]): Lesson[] {
   const byId = new Map<string, Lesson>();
   mainLessons.forEach((lesson) => byId.set(lesson.id, lesson));
   customLessons.forEach((lesson) => byId.set(lesson.id, lesson));
-  return sortLessonsByOrder([...byId.values()]);
+
+  const all = [...byId.values()];
+  const anchored: Lesson[] = [];
+  const base: Lesson[] = [];
+  all.forEach((lesson) => {
+    if (typeof lesson.afterLessonId === 'string') {
+      anchored.push(lesson);
+    } else {
+      base.push(lesson);
+    }
+  });
+
+  const result = sortLessonsByOrder(base);
+  anchored.forEach((lesson) => {
+    if (lesson.afterLessonId === '__start__') {
+      result.unshift(lesson);
+      return;
+    }
+    const targetIndex = result.findIndex((item) => item.id === lesson.afterLessonId);
+    if (targetIndex === -1) {
+      result.push(lesson);
+      return;
+    }
+    result.splice(targetIndex + 1, 0, lesson);
+  });
+  return result;
 }
 
 /** Ищет урок по id среди основных (включая custom) и бонусных. */
@@ -191,6 +218,14 @@ export interface LessonStoreState {
   importCustomLessons(lessons: Lesson[]): void;
   /** Удалить пользовательский урок по id (встроенный вернётся в исходном виде). */
   removeCustomLesson(lessonId: string): void;
+  /**
+   * Обновить размещение урока на карте: горизонтальную координату `mapX`
+   * и/или позицию на тропе `afterLessonId` (пустая строка удаляет поле).
+   */
+  updateLessonPlacement(
+    lessonId: string,
+    patch: { mapX?: number; afterLessonId?: string },
+  ): void;
 }
 
 /** Что сохраняется в localStorage: прогресс основных и бонусных уроков. */
@@ -712,12 +747,63 @@ export const useLessonStore = create<LessonStoreState>()(
         );
         incomingLessons.forEach((lesson) => byId.set(lesson.id, lesson));
         const customLessons = [...byId.values()];
+        const lessons = mergeLessons(customLessons);
         saveCustomLessons(customLessons);
-        set({ customLessons, lessons: mergeLessons(customLessons) });
+
+        // Вставка урока в середину не должна закрывать уже пройденную тропу:
+        // если после импортированного урока есть пройденный, засчитываем и его.
+        const completed = get().completedLessonIds;
+        const completedSet = new Set(completed);
+        incomingLessons.forEach((lesson) => {
+          const index = lessons.findIndex((item) => item.id === lesson.id);
+          if (index === -1) {
+            return;
+          }
+          const hasCompletedAfter = lessons
+            .slice(index + 1)
+            .some((item) => completedSet.has(item.id));
+          if (hasCompletedAfter) {
+            completedSet.add(lesson.id);
+          }
+        });
+        const completedLessonIds = [...completedSet];
+
+        set({ customLessons, lessons, completedLessonIds });
       },
 
       removeCustomLesson: (lessonId) => {
         const customLessons = get().customLessons.filter((lesson) => lesson.id !== lessonId);
+        saveCustomLessons(customLessons);
+        set({ customLessons, lessons: mergeLessons(customLessons) });
+      },
+
+      updateLessonPlacement: (lessonId, patch) => {
+        const state = get();
+        const current =
+          state.customLessons.find((lesson) => lesson.id === lessonId) ??
+          state.lessons.find((lesson) => lesson.id === lessonId);
+        if (!current) {
+          return;
+        }
+
+        const next: Lesson = { ...current };
+        if (patch.mapX !== undefined) {
+          const clamped = Math.min(268, Math.max(20, Math.round(patch.mapX)));
+          next.mapX = clamped;
+        }
+        if (patch.afterLessonId !== undefined) {
+          if (patch.afterLessonId === '') {
+            delete next.afterLessonId;
+          } else {
+            next.afterLessonId = patch.afterLessonId;
+          }
+        }
+
+        const byId = new Map<string, Lesson>(
+          state.customLessons.map((lesson) => [lesson.id, lesson]),
+        );
+        byId.set(lessonId, next);
+        const customLessons = [...byId.values()];
         saveCustomLessons(customLessons);
         set({ customLessons, lessons: mergeLessons(customLessons) });
       },
