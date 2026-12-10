@@ -1,3 +1,4 @@
+import { TranslatableText } from '@/components/ui/TranslatableText';
 import type { LessonStatus, WordIntroTask } from '@/types';
 
 interface WordIntroBoardProps {
@@ -52,7 +53,7 @@ export function WordIntroBoard({
             Новое выражение
           </span>
           <p className="mt-2 font-app text-2xl font-bold leading-tight text-[#141D1C]">
-            {task.targetWord}
+            <TranslatableText text={task.targetWord} />
           </p>
           {task.hint !== undefined && (
             <p className="mt-1 font-app text-xs font-medium text-[#141D1C]/70">{task.hint}</p>

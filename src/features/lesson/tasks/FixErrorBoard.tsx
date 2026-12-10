@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import { TranslatableText } from '@/components/ui/TranslatableText';
+import { tokenizeWordArray } from '@/data/dictionary';
 import type { ChatMessage, FixErrorTask, LessonStatus } from '@/types';
 
 interface FixErrorBoardProps {
@@ -140,9 +142,11 @@ export function FixErrorBoard({
               {correctedWords.map((word, index) => (
                 <span key={`${task.id}-corrected-${index}`}>
                   {index === task.errorWordIndex ? (
-                    <span className="rounded-md bg-[#B4E391] px-1.5 py-0.5">{word}</span>
+                    <span className="rounded-md bg-[#B4E391] px-1.5 py-0.5">
+                      <TranslatableText text={word} />
+                    </span>
                   ) : (
-                    word
+                    <TranslatableText text={word} />
                   )}
                   {index < correctedWords.length - 1 ? ' ' : ''}
                 </span>
@@ -164,44 +168,40 @@ export function FixErrorBoard({
           const isOwn = message.sender === 'user';
           const isErrorMessage = messageIndex === errorMessageIndex;
           const words = message.words ?? task.sentenceWords;
+          const tokens = isErrorMessage ? tokenizeWordArray(words) : [];
 
           const body = isErrorMessage ? (
             <p className="font-app text-[19px] font-semibold leading-snug text-[#141D1C]">
-              {words.map((word, wordIndex) => {
-                const isErrorWord = wordIndex === task.errorWordIndex;
-                const isRevealed = isErrorWord && showCorrections;
+              {tokens.map((token, tokenIndex) => {
+                const containsError =
+                  token.wordStartIndex !== undefined &&
+                  token.wordEndIndex !== undefined &&
+                  token.wordStartIndex <= task.errorWordIndex &&
+                  task.errorWordIndex <= token.wordEndIndex;
+                const isRevealed = containsError && showCorrections;
 
                 return (
-                  <span key={`${task.id}-msg-${messageIndex}-${wordIndex}`}>
-                    {isErrorWord ? (
+                  <span key={`${task.id}-msg-${messageIndex}-${token.id}`}>
+                    {isRevealed ? (
                       <button
                         type="button"
                         disabled={isLocked}
-                        aria-label={`Слово с ошибкой: ${word}`}
+                        aria-label={`Слово с ошибкой: ${token.text}`}
                         onClick={onTapErrorWord}
-                        className={
-                          isRevealed
-                            ? `inline rounded-lg border-2 border-[#141D1C] px-1.5 py-0.5 font-bold ${correctedWordTone(
-                                isLocked,
-                                isCorrect,
-                              )}`
-                            : 'border-0 p-0'
-                        }
+                        className={`inline rounded-lg border-2 border-[#141D1C] px-1.5 py-0.5 font-bold ${correctedWordTone(
+                          isLocked,
+                          isCorrect,
+                        )}`}
                       >
-                        {isRevealed && selectedOption ? selectedOption.text : word}
+                        {selectedOption ? selectedOption.text : token.text}
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={isLocked}
-                        aria-label={`Слово «${word}»`}
-                        onClick={onWrongWordTap}
-                        className="border-0 p-0"
-                      >
-                        {word}
-                      </button>
+                      <TranslatableText
+                        text={token.text}
+                        onTokenTap={containsError ? onTapErrorWord : onWrongWordTap}
+                      />
                     )}
-                    {wordIndex < words.length - 1 ? ' ' : ''}
+                    {tokenIndex < tokens.length - 1 ? ' ' : ''}
                   </span>
                 );
               })}
@@ -209,7 +209,7 @@ export function FixErrorBoard({
             </p>
           ) : (
             <p className="font-app text-[19px] font-semibold leading-snug text-[#141D1C]">
-              {message.text}
+              <TranslatableText text={message.text ?? ''} onTokenTap={() => onWrongWordTap()} />
               {timeLabel(message, isOwn)}
             </p>
           );

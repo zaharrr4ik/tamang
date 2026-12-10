@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { TranslatableText } from '@/components/ui/TranslatableText';
 import type { SwipeCardItem, SwipeCheckTask } from '@/types';
 
 interface SwipeCheckBoardProps {
@@ -45,6 +46,8 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
   const [isDragging, setIsDragging] = useState(false);
   const [exitSide, setExitSide] = useState<SwipeSide | null>(null);
   const startXRef = useRef<number | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const dragStartedRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
 
   // Новое задание — новая стопка и сброс жеста.
@@ -104,17 +107,32 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
     if (exitSide !== null || deck.length === 0) {
       return;
     }
+    // Захват указателя ставим только после начала перетаскивания,
+    // иначе браузер перехватит клик и тап по слову не сработает.
     startXRef.current = event.clientX;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragging(true);
+    pointerIdRef.current = event.pointerId;
+    dragStartedRef.current = false;
     setDragOffset(0);
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (startXRef.current === null) {
+    if (startXRef.current === null || pointerIdRef.current !== event.pointerId) {
       return;
     }
     const rawOffset = event.clientX - startXRef.current;
+
+    if (!dragStartedRef.current) {
+      if (Math.abs(rawOffset) < 6) {
+        return;
+      }
+      dragStartedRef.current = true;
+      setIsDragging(true);
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      window.dispatchEvent(new Event('translatable-dismiss'));
+    }
+
     setDragOffset(Math.max(-MAX_DRAG, Math.min(MAX_DRAG, rawOffset)));
   };
 
@@ -125,6 +143,8 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
     }
     const offset = event.clientX - startX;
     startXRef.current = null;
+    pointerIdRef.current = null;
+    dragStartedRef.current = false;
     setIsDragging(false);
     setDragOffset(0);
 
@@ -142,6 +162,8 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
   /** Отмена жеста (например, системный скролл) — карточка возвращается без выбора. */
   const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>): void => {
     startXRef.current = null;
+    pointerIdRef.current = null;
+    dragStartedRef.current = false;
     setIsDragging(false);
     setDragOffset(0);
 
@@ -241,7 +263,10 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
                       : 'transform 200ms ease-out',
               }}
             >
-              {card.text}
+              <TranslatableText
+                text={card.text}
+                disabled={isDragging || exitSide !== null}
+              />
             </div>
           );
         })}

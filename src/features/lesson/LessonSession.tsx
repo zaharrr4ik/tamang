@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import { TranslatableText } from '@/components/ui/TranslatableText';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
 import coinUrl from '@/assets/icons/coin.png';
@@ -564,7 +565,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
               />
               <p className="min-w-0 font-app text-[17px] font-semibold leading-snug">
-                {task.petPhrase}
+                <TranslatableText text={task.petPhrase} />
               </p>
               {isWrong && (
                 <div className="mt-2 border-t-2 border-[#141D1C]/15 pt-2">

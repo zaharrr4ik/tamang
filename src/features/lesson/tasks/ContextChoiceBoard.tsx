@@ -1,3 +1,4 @@
+import { TranslatableText } from '@/components/ui/TranslatableText';
 import type { ContextChoiceTask, LessonStatus } from '@/types';
 
 interface ContextChoiceBoardProps {
@@ -51,7 +52,7 @@ export function ContextChoiceBoard({
             Собеседник:
           </p>
           <p className="mt-1 font-app text-[15px] font-bold leading-snug text-[#141D1C]">
-            {task.speakerLine}
+            <TranslatableText text={task.speakerLine} />
           </p>
         </div>
       )}
