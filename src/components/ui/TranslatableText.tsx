@@ -156,10 +156,18 @@ export function TranslatableText({
           return <span key={token.id}>{token.text}</span>;
         }
 
+        const isSelected = active?.token.id === token.id;
+
         return (
           <span
             key={token.id}
-            className={token.translation ? "cursor-pointer font-extrabold" : undefined}
+            className={
+              token.translation
+                ? isSelected
+                  ? "cursor-pointer -mx-1 rounded-lg border-2 border-dashed border-[#141D1C]/70 bg-[#DCEBC7] px-1 py-0.5 font-extrabold"
+                  : "cursor-pointer border-b-2 border-dotted border-[#141D1C]/30 font-extrabold"
+                : undefined
+            }
             onClick={(event) => handleTokenClick(token, event)}
           >
             {token.text}
