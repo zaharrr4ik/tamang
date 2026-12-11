@@ -157,15 +157,34 @@ export function TranslatableText({
         }
 
         const isSelected = active?.token.id === token.id;
+        const isTranslatable = Boolean(token.translation);
 
         return (
           <span
             key={token.id}
             className={
-              token.translation
+              isTranslatable
+                ? `cursor-pointer rounded-md font-extrabold${isSelected ? " bg-[#DCEBC7]" : ""}`
+                : undefined
+            }
+            style={
+              isTranslatable
                 ? isSelected
-                  ? "cursor-pointer -mx-1 rounded-lg border-2 border-dashed border-[#141D1C]/70 bg-[#DCEBC7] px-1 py-0.5 font-extrabold"
-                  : "cursor-pointer border-b-2 border-dotted border-[#141D1C]/30 font-extrabold"
+                  ? {
+                      outline: "2px dashed rgba(20, 29, 28, 0.75)",
+                      outlineOffset: "2px",
+                      // Тот же отступ, что и в покое — геометрия при тапе не меняется.
+                      paddingBottom: "2px",
+                    }
+                  : {
+                      // Пунктир рисуем градиентом: не добавляет рамки и не влияет на размеры.
+                      backgroundImage:
+                        "repeating-linear-gradient(to right, rgba(20, 29, 28, 0.35) 0 3px, transparent 3px 7px)",
+                      backgroundPosition: "0 100%",
+                      backgroundSize: "100% 2px",
+                      backgroundRepeat: "no-repeat",
+                      paddingBottom: "2px",
+                    }
                 : undefined
             }
             onClick={(event) => handleTokenClick(token, event)}
