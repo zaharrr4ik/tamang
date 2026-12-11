@@ -188,10 +188,17 @@ export function FixErrorBoard({
                         disabled={isLocked}
                         aria-label={`Слово с ошибкой: ${token.text}`}
                         onClick={onTapErrorWord}
-                        className={`inline rounded-lg border-2 border-[#141D1C] px-1.5 py-0.5 font-bold ${correctedWordTone(
+                        className={`inline rounded-md font-extrabold ${correctedWordTone(
                           isLocked,
                           isCorrect,
                         )}`}
+                        style={{
+                          // Контур рисуем поверх текста — он не влияет на ширину кнопки и пузыря.
+                          outline: isLocked
+                            ? '2px solid #141D1C'
+                            : '2px dashed rgba(20, 29, 28, 0.8)',
+                          outlineOffset: '2px',
+                        }}
                       >
                         {selectedOption ? selectedOption.text : token.text}
                       </button>
