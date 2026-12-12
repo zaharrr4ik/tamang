@@ -284,6 +284,17 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     previousStatusRef.current = status;
   }, [status, playSound, vibrate]);
 
+  // Задание и банк слов считаем ДО ветки 'completed': иначе на финальном
+  // рендере useMemo не вызывается и React падает на смене числа хуков.
+  const task = lesson.tasks[currentTaskIndex] ?? lesson.tasks[0];
+  const isChunkBuilder = Boolean(task && (!task.type || task.type === 'chunk_builder'));
+  const taskWords = useMemo<WordToken[]>(() => {
+    if (!task || !isChunkBuilder || (task.type && task.type !== 'chunk_builder')) {
+      return [];
+    }
+    return shuffleTaskWords(task.words, task.correctWordIds);
+  }, [isChunkBuilder, task, currentTaskIndex, lesson.id]);
+
   // Сессия урока завершена: все задания решены. Светлый полноэкранный итог
   // с лягушкой на мостике, лёгкой статистикой, «Добычей» и одной кнопкой «Дальше».
   if (status === 'completed') {
@@ -492,16 +503,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   }
 
   // Текущее задание урока: его реплика, перевод и банк слов.
-  const task = lesson.tasks[currentTaskIndex] ?? lesson.tasks[0];
-  // Сборка из слов — единственная механика, которой нужны words/translation.
-  const isChunkBuilder = !task.type || task.type === 'chunk_builder';
   const isErrorWordTapped = task.type === 'fix_error' && tappedErrorTaskId === task.id;
-  const taskWords = useMemo<WordToken[]>(() => {
-    if (!isChunkBuilder) {
-      return [];
-    }
-    return shuffleTaskWords(task.words, task.correctWordIds);
-  }, [isChunkBuilder, task, currentTaskIndex, lesson.id]);
   const selectedWords: WordToken[] = isChunkBuilder
     ? selectedWordIds
         .map((wordId) => taskWords.find((word) => word.id === wordId))
