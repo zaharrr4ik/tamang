@@ -1088,7 +1088,7 @@ export function SwampMap() {
                     {/* Порядковый номер урока — виден на всех состояниях кувшинки. */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-0 left-1/2 z-20 min-w-[28px] -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-[#141D1C] bg-[#EFE1C6] px-2.5 py-[3px] text-center font-app text-xs font-extrabold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]"
+                      className="pointer-events-none absolute bottom-0 left-1/2 z-20 min-w-[28px] -translate-x-1/2 whitespace-nowrap rounded-[10px] border-2 border-[#141D1C] bg-[#EFE1C6] px-2.5 py-[3px] text-center font-app text-xs font-extrabold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]"
                     >
                       {lessonIndex + 1}
                     </span>

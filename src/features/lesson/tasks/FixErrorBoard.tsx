@@ -188,7 +188,7 @@ export function FixErrorBoard({
                         disabled={isLocked}
                         aria-label={`Слово с ошибкой: ${token.text}`}
                         onClick={onTapErrorWord}
-                        className={`inline rounded-md px-[3px] -mx-[3px] py-[2px] box-decoration-clone font-extrabold ${correctedWordTone(
+                        className={`inline rounded-md font-inherit ${correctedWordTone(
                           isLocked,
                           isCorrect,
                         )}`}
@@ -197,7 +197,8 @@ export function FixErrorBoard({
                           outline: isLocked
                             ? '2px solid #141D1C'
                             : '1.5px dashed rgba(20, 29, 28, 0.8)',
-                          outlineOffset: '0px',
+                          // Внешний outline не влияет на метрики текста: пузырь не расширяется.
+                          outlineOffset: '2px',
                         }}
                       >
                         {selectedOption ? selectedOption.text : token.text}
