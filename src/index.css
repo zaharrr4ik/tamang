@@ -291,9 +291,11 @@ html.dark {
   }
 
   /* Телефонный вьюпорт для десктопа: контейнер-запросы (cqh) считаются
-     от высоты рамки, а не от высоты монитора. */
+     от высоты рамки, а не от высоты монитора. transform создаёт containing
+     block, поэтому position: fixed внутри рамки не выходит за её границы. */
   .app-viewport {
     container-type: size;
+    transform: translateZ(0);
   }
 }
 

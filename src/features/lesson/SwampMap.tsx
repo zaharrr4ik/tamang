@@ -645,7 +645,7 @@ export function SwampMap() {
   return (
     <div
       ref={scrollRef}
-      className="absolute inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
       aria-label="Карта главы"
     >
       <div
@@ -657,7 +657,7 @@ export function SwampMap() {
         {selectedNode !== null && (
           <div
             aria-hidden="true"
-            className="absolute inset-0 z-20"
+            className="fixed inset-0 z-20"
             onClick={() => setSelectedNode(null)}
           />
         )}

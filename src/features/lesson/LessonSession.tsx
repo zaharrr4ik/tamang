@@ -65,7 +65,7 @@ function shuffleTaskWords(words: WordToken[], correctWordIds?: string[]): WordTo
  */
 function LessonStage({ children }: { children: ReactNode }) {
   return (
-    <div className="absolute inset-0 z-50 bg-[#263533]">
+    <div className="fixed inset-0 z-50 bg-[#263533]">
       <div
         className="relative mx-auto flex h-full w-full max-w-md flex-col bg-[length:100%_100%] bg-no-repeat"
         style={{ backgroundImage: `url(${lessBgUrl})` }}
