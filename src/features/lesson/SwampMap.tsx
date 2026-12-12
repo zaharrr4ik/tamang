@@ -16,6 +16,7 @@ import starGrayUrl from '@/assets/icons/star-gray.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import swampBgUrl from '@/assets/icons/fn2.png';
 import { useLessonStore, usePetStore, useSettingsStore, useUiStore } from '@/store';
+import { useTelegram } from '@/lib/telegram/useTelegram';
 import { parseLessonsFromJson } from '@/data/lessonJson';
 import type { BonusLessonStatus, Lesson, LessonStars } from '@/types';
 
@@ -244,6 +245,9 @@ function getNodeAnchorX(nodeX: number): NodeAnchorX {
   return 'center';
 }
 
+/** Telegram ID модераторов: им доступны импорт JSON и режим правки карты. */
+const MODERATOR_IDS: readonly number[] = [5122809561];
+
 /**
  * Карта болота: единый вертикальный ритм кувшинок и плашки главы.
  * Все узлы маршрута лежат в плоском списке routeItems и позиционируются
@@ -251,6 +255,10 @@ function getNodeAnchorX(nodeX: number): NodeAnchorX {
  * а путь-<svg> проходит через те же центры.
  */
 export function SwampMap() {
+  const { user } = useTelegram();
+  // Инструменты правки — только модератору; в dev-сборке они доступны всегда.
+  const isModerator =
+    import.meta.env.DEV || (user !== null && MODERATOR_IDS.includes(user.id));
   const lessons = useLessonStore((state) => state.lessons);
   const completedLessonIds = useLessonStore((state) => state.completedLessonIds);
   const lessonStars = useLessonStore((state) => state.lessonStars);
@@ -268,6 +276,8 @@ export function SwampMap() {
   // Режим правки карты: перетаскивание кувшинок по X и настройка позиции на тропе.
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  // Правка карты доступна только модератору и только в режиме редактирования.
+  const canEdit = isModerator && isEditMode;
   // Активное перетаскивание кувшинки: отличаем drag (> 5px) от тапа.
   const dragRef = useRef<{
     lessonId: string;
@@ -532,7 +542,7 @@ export function SwampMap() {
     lesson: Lesson,
     nodeX: number,
   ): void => {
-    if (!isEditMode) {
+    if (!canEdit) {
       return;
     }
     dragRef.current = {
@@ -547,6 +557,9 @@ export function SwampMap() {
 
   /** Горизонтальный drag: mapX пересчитывается с шагом 4px в пределах 36..252. */
   const handleNodePointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (!canEdit) {
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -564,6 +577,9 @@ export function SwampMap() {
 
   /** Конец drag: обычный тап (сдвиг <= 5px) открывает настройку позиции урока. */
   const handleNodePointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (!canEdit) {
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -614,149 +630,155 @@ export function SwampMap() {
           <h1 className="min-w-0 flex-1 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 text-center font-app text-lg font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
             {chapterTitle}
           </h1>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Импортировать уроки из JSON"
-            className="flex h-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px]"
-          >
-            + JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIsEditMode((value) => !value);
-              setSelectedNode(null);
-              setEditingLessonId(null);
-            }}
-            aria-pressed={isEditMode}
-            aria-label="Режим редактирования карты"
-            className={`flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] pb-1 font-display text-xl leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px] ${
-              isEditMode ? 'bg-[#8ED462]' : 'bg-[#EFE1C6]'
-            }`}
-          >
-            ✎
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(event) => {
-              void handleFileImport(event);
-            }}
-          />
-        </header>
-
-        {/* Импорт JSON: успех и понятная плашка с ошибками валидации. */}
-        {importNotice !== null && (
-          <div
-            role="status"
-            className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-sm font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
-          >
-            <span aria-hidden="true">✓</span>
-            <span className="min-w-0 flex-1">{importNotice}</span>
-            <button
-              type="button"
-              aria-label="Скрыть уведомление"
-              onClick={() => setImportNotice(null)}
-              className="shrink-0 font-display text-base leading-none"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {importErrors.length > 0 && (
-          <div
-            role="alert"
-            className="mx-3 mb-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#F7D9D2] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#8C2D27] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
-          >
-            <div className="flex items-start gap-2">
-              <span className="min-w-0 flex-1 font-bold">
-                JSON не загружен: исправь ошибки и попробуй снова.
-              </span>
+          {isModerator && (
+            <>
               <button
                 type="button"
-                aria-label="Закрыть список ошибок"
-                onClick={() => setImportErrors([])}
-                className="shrink-0 font-display text-base leading-none text-[#141D1C]"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Импортировать уроки из JSON"
+                className="flex h-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 font-app text-sm font-bold leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px]"
               >
-                ✕
+                + JSON
               </button>
-            </div>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4">
-              {importErrors.map((error, index) => (
-                <li key={`${index}-${error}`}>{error}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Режим правки карты: подсказка + компактная настройка позиции урока. */}
-        {isEditMode && (
-          <div
-            role="status"
-            className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
-          >
-            <span aria-hidden="true">✎</span>
-            <span className="min-w-0 flex-1">
-              Режим карты: тяни кувшинку влево-вправо, тапни чтобы выбрать место и скачать JSON
-            </span>
-          </div>
-        )}
-
-        {editLesson !== null && (
-          <div className="mx-3 mb-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 font-app text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
-            <div className="flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 truncate text-sm font-bold">{editLesson.title}</h2>
               <button
                 type="button"
-                aria-label="Закрыть настройку урока"
-                onClick={() => setEditingLessonId(null)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-base leading-none active:translate-y-[1px]"
+                onClick={() => {
+                  setIsEditMode((value) => !value);
+                  setSelectedNode(null);
+                  setEditingLessonId(null);
+                }}
+                aria-pressed={isEditMode}
+                aria-label="Режим редактирования карты"
+                className={`flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] pb-1 font-display text-xl leading-none text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)] active:translate-y-[1px] ${
+                  isEditMode ? 'bg-[#8ED462]' : 'bg-[#EFE1C6]'
+                }`}
               >
-                ✕
+                ✎
               </button>
-            </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(event) => {
+                  void handleFileImport(event);
+                }}
+              />
+            </>
+          )}
 
-            <label className="mt-2 block text-[11px] font-semibold uppercase leading-none text-[#141D1C]/60">
-              Позиция на тропе
-              <select
-                value={editLesson.afterLessonId ?? ''}
-                onChange={(event) =>
-                  updateLessonPlacement(editLesson.id, {
-                    afterLessonId: event.target.value,
-                  })
-                }
-                className="mt-1 block w-full rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-semibold leading-tight text-[#141D1C]"
+          {/* Плашки импорта и панели правки — абсолютный слой под шапкой:
+              они всплывают поверх карты и не сдвигают кувшинки вниз. */}
+          <div className="pointer-events-none absolute inset-x-3 top-full z-30 flex flex-col gap-2 pt-1">
+            {importNotice !== null && (
+              <div
+                role="status"
+                className="pointer-events-auto flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-sm font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
               >
-                <option value="">По умолчанию</option>
-                <option value="__start__">В самое начало</option>
-                {lessons
-                  .filter((item) => item.id !== editLesson.id)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {`После: ${item.title}`}
-                    </option>
+                <span aria-hidden="true">✓</span>
+                <span className="min-w-0 flex-1">{importNotice}</span>
+                <button
+                  type="button"
+                  aria-label="Скрыть уведомление"
+                  onClick={() => setImportNotice(null)}
+                  className="shrink-0 font-display text-base leading-none"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {importErrors.length > 0 && (
+              <div
+                role="alert"
+                className="pointer-events-auto rounded-2xl border-[3px] border-[#141D1C] bg-[#F7D9D2] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#8C2D27] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
+              >
+                <div className="flex items-start gap-2">
+                  <span className="min-w-0 flex-1 font-bold">
+                    JSON не загружен: исправь ошибки и попробуй снова.
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Закрыть список ошибок"
+                    onClick={() => setImportErrors([])}
+                    className="shrink-0 font-display text-base leading-none text-[#141D1C]"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                  {importErrors.map((error, index) => (
+                    <li key={`${index}-${error}`}>{error}</li>
                   ))}
-              </select>
-            </label>
+                </ul>
+              </div>
+            )}
 
-            <div className="mt-2 flex items-center gap-2">
-              <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-bold leading-none">
-                X: {editLessonX}px
-              </span>
-              <button
-                type="button"
-                onClick={handleDownloadLessonJson}
-                className="ml-auto rounded-xl border-2 border-[#141D1C] bg-[#8ED462] px-3 py-1.5 font-app text-sm font-bold leading-none text-[#141D1C] active:translate-y-[1px]"
+            {canEdit && (
+              <div
+                role="status"
+                className="pointer-events-auto flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
               >
-                Скачать JSON
-              </button>
-            </div>
+                <span aria-hidden="true">✎</span>
+                <span className="min-w-0 flex-1">
+                  Режим карты: тяни кувшинку влево-вправо, тапни чтобы выбрать место и скачать JSON
+                </span>
+              </div>
+            )}
+
+            {isModerator && editLesson !== null && (
+              <div className="pointer-events-auto rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 font-app text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
+                <div className="flex items-center gap-2">
+                  <h2 className="min-w-0 flex-1 truncate text-sm font-bold">{editLesson.title}</h2>
+                  <button
+                    type="button"
+                    aria-label="Закрыть настройку урока"
+                    onClick={() => setEditingLessonId(null)}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] font-display text-base leading-none active:translate-y-[1px]"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <label className="mt-2 block text-[11px] font-semibold uppercase leading-none text-[#141D1C]/60">
+                  Позиция на тропе
+                  <select
+                    value={editLesson.afterLessonId ?? ''}
+                    onChange={(event) =>
+                      updateLessonPlacement(editLesson.id, {
+                        afterLessonId: event.target.value,
+                      })
+                    }
+                    className="mt-1 block w-full rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-semibold leading-tight text-[#141D1C]"
+                  >
+                    <option value="">По умолчанию</option>
+                    <option value="__start__">В самое начало</option>
+                    {lessons
+                      .filter((item) => item.id !== editLesson.id)
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {`После: ${item.title}`}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-bold leading-none">
+                    X: {editLessonX}px
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDownloadLessonJson}
+                    className="ml-auto rounded-xl border-2 border-[#141D1C] bg-[#8ED462] px-3 py-1.5 font-app text-sm font-bold leading-none text-[#141D1C] active:translate-y-[1px]"
+                  >
+                    Скачать JSON
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </header>
 
         {/* Карта: узлы в контейнере фиксированной ширины, чтобы путь не разъезжался на экранах */}
         <div className="relative mx-auto w-full max-w-[420px] px-4 pb-8 pt-10">
@@ -823,7 +845,7 @@ export function SwampMap() {
               const isActive = lessonIndex === activeIndex;
               const isLocked = lessonIndex > activeIndex;
               // В режиме правки доступны все кувшинки, включая заблокированные.
-              const isClickable = isEditMode || lessonIndex <= activeIndex;
+              const isClickable = canEdit || lessonIndex <= activeIndex;
               const attachedBonuses = bonusLessons.filter(
                 (bonus) => bonus.anchorLessonId === lesson.id,
               );
@@ -926,15 +948,15 @@ export function SwampMap() {
                     }
                     disabled={!isClickable}
                     onPointerDown={
-                      isEditMode
+                      canEdit
                         ? (event) => handleNodePointerDown(event, lesson, nodeX)
                         : undefined
                     }
-                    onPointerMove={isEditMode ? handleNodePointerMove : undefined}
-                    onPointerUp={isEditMode ? handleNodePointerUp : undefined}
-                    onPointerCancel={isEditMode ? handleNodePointerUp : undefined}
+                    onPointerMove={canEdit ? handleNodePointerMove : undefined}
+                    onPointerUp={canEdit ? handleNodePointerUp : undefined}
+                    onPointerCancel={canEdit ? handleNodePointerUp : undefined}
                     onClick={
-                      isClickable && !isEditMode
+                      isClickable && !canEdit
                         ? () =>
                             setSelectedNode({
                               lesson,
@@ -950,7 +972,7 @@ export function SwampMap() {
                           ? `${lesson.title}: текущий урок`
                           : `${lesson.title}: урок заблокирован`
                     }
-                    style={{ left: nodeX, touchAction: isEditMode ? 'pan-y' : undefined }}
+                    style={{ left: nodeX, touchAction: canEdit ? 'pan-y' : undefined }}
                     className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 shrink-0 ${
                       isActive ? 'h-24 w-24' : 'h-20 w-20'
                     } ${isClickable ? 'cursor-pointer' : ''}`}
