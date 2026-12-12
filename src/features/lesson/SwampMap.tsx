@@ -281,7 +281,9 @@ export function SwampMap() {
   // Активное перетаскивание кувшинки: отличаем drag (> 5px) от тапа.
   const dragRef = useRef<{
     lessonId: string;
+    lessonIndex: number;
     startClientX: number;
+    startClientY: number;
     startMapX: number;
     moved: boolean;
     pointerId: number;
@@ -292,6 +294,8 @@ export function SwampMap() {
   const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Контейнер маршрута: по нему считаем Y указателя при вертикальном перетаскивании.
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   // Доступная под шапкой высота карты; из неё считается равномерный шаг по Y.
   const [availableHeight, setAvailableHeight] = useState(600);
@@ -536,7 +540,18 @@ export function SwampMap() {
     URL.revokeObjectURL(url);
   };
 
-  /** Начало перетаскивания кувшинки в режиме правки карты. */
+  /**
+   * Ставит урок на позицию targetLessonIndex среди остальных уроков:
+   * afterLessonId — id предыдущего урока либо '__start__' для самого начала.
+   */
+  const moveLessonToIndex = (lessonId: string, targetLessonIndex: number): void => {
+    const otherLessons = lessons.filter((lesson) => lesson.id !== lessonId);
+    const clamped = Math.max(0, Math.min(targetLessonIndex, otherLessons.length));
+    const afterLessonId = clamped === 0 ? '__start__' : otherLessons[clamped - 1].id;
+    updateLessonPlacement(lessonId, { afterLessonId });
+  };
+
+  /** Начало перетаскивания кувшинки: запоминаем стартовую точку и место на тропе. */
   const handleNodePointerDown = (
     event: ReactPointerEvent<HTMLButtonElement>,
     lesson: Lesson,
@@ -547,7 +562,9 @@ export function SwampMap() {
     }
     dragRef.current = {
       lessonId: lesson.id,
+      lessonIndex: lessons.findIndex((item) => item.id === lesson.id),
       startClientX: event.clientX,
+      startClientY: event.clientY,
       startMapX: nodeX,
       moved: false,
       pointerId: event.pointerId,
@@ -555,7 +572,7 @@ export function SwampMap() {
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  /** Горизонтальный drag: mapX пересчитывается с шагом 4px в пределах 36..252. */
+  /** 2D-drag: по X двигаем кувшинку, по Y — меняем её место на тропе. */
   const handleNodePointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
     if (!canEdit) {
       return;
@@ -564,15 +581,41 @@ export function SwampMap() {
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
     }
-    const delta = event.clientX - drag.startClientX;
-    if (Math.abs(delta) > 5) {
+    const deltaX = event.clientX - drag.startClientX;
+    const deltaY = event.clientY - drag.startClientY;
+    if (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5) {
       drag.moved = true;
     }
     if (!drag.moved) {
       return;
     }
-    const nextX = Math.min(252, Math.max(36, Math.round((drag.startMapX + delta) / 4) * 4));
+
+    // Горизонталь: mapX пересчитывается с шагом 4px в пределах 36..252.
+    const nextX = Math.min(252, Math.max(36, Math.round((drag.startMapX + deltaX) / 4) * 4));
     updateLessonPlacement(drag.lessonId, { mapX: nextX });
+
+    // Вертикаль: ближайший слот урока по Y становится новой позицией на тропе.
+    const container = mapContainerRef.current;
+    if (!container) {
+      return;
+    }
+    const pointerY = event.clientY - container.getBoundingClientRect().top;
+    let targetLessonIndex = drag.lessonIndex;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    routeItems.forEach((item, slotIndex) => {
+      if (item.type !== 'lesson') {
+        return;
+      }
+      const distance = Math.abs(nodeCenters[slotIndex] - pointerY);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        targetLessonIndex = item.lessonIndex;
+      }
+    });
+    if (targetLessonIndex !== drag.lessonIndex) {
+      moveLessonToIndex(drag.lessonId, targetLessonIndex);
+      drag.lessonIndex = targetLessonIndex;
+    }
   };
 
   /** Конец drag: обычный тап (сдвиг <= 5px) открывает настройку позиции урока. */
@@ -714,18 +757,6 @@ export function SwampMap() {
               </div>
             )}
 
-            {canEdit && (
-              <div
-                role="status"
-                className="pointer-events-auto flex items-center gap-2 rounded-2xl border-[3px] border-[#141D1C] bg-[#C8E6A0] px-3 py-2 font-app text-[13px] font-semibold leading-snug text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]"
-              >
-                <span aria-hidden="true">✎</span>
-                <span className="min-w-0 flex-1">
-                  Режим карты: тяни кувшинку влево-вправо, тапни чтобы выбрать место и скачать JSON
-                </span>
-              </div>
-            )}
-
             {isModerator && editLesson !== null && (
               <div className="pointer-events-auto rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] px-3 py-2.5 font-app text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.35)]">
                 <div className="flex items-center gap-2">
@@ -740,28 +771,36 @@ export function SwampMap() {
                   </button>
                 </div>
 
-                <label className="mt-2 block text-[11px] font-semibold uppercase leading-none text-[#141D1C]/60">
-                  Позиция на тропе
-                  <select
-                    value={editLesson.afterLessonId ?? ''}
-                    onChange={(event) =>
-                      updateLessonPlacement(editLesson.id, {
-                        afterLessonId: event.target.value,
-                      })
-                    }
-                    className="mt-1 block w-full rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-sm font-semibold leading-tight text-[#141D1C]"
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase leading-none text-[#141D1C]/60">
+                    Позиция на тропе
+                  </span>
+                  {/* Перемещение по тропе на одну позицию: те же правила afterLessonId, что и у drag. */}
+                  <button
+                    type="button"
+                    disabled={editLessonIndex <= 0}
+                    onClick={() => moveLessonToIndex(editLesson.id, editLessonIndex - 1)}
+                    className={`rounded-xl border-2 border-[#141D1C] px-2.5 py-1.5 font-app text-xs font-bold leading-none active:translate-y-[1px] ${
+                      editLessonIndex <= 0
+                        ? 'bg-[#D6D2C4] text-[#57635F]'
+                        : 'bg-[#8ED462] text-[#141D1C]'
+                    }`}
                   >
-                    <option value="">По умолчанию</option>
-                    <option value="__start__">В самое начало</option>
-                    {lessons
-                      .filter((item) => item.id !== editLesson.id)
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {`После: ${item.title}`}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    ▲ Выше
+                  </button>
+                  <button
+                    type="button"
+                    disabled={editLessonIndex >= lessons.length - 1}
+                    onClick={() => moveLessonToIndex(editLesson.id, editLessonIndex + 1)}
+                    className={`rounded-xl border-2 border-[#141D1C] px-2.5 py-1.5 font-app text-xs font-bold leading-none active:translate-y-[1px] ${
+                      editLessonIndex >= lessons.length - 1
+                        ? 'bg-[#D6D2C4] text-[#57635F]'
+                        : 'bg-[#8ED462] text-[#141D1C]'
+                    }`}
+                  >
+                    ▼ Ниже
+                  </button>
+                </div>
 
                 <div className="mt-2 flex items-center gap-2">
                   <span className="rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] px-2 py-1.5 font-app text-xs font-bold leading-none">
@@ -797,6 +836,7 @@ export function SwampMap() {
           />
 
           <div
+            ref={mapContainerRef}
             className="relative mx-auto w-72"
             style={{ height: totalHeight }}
           >
@@ -972,7 +1012,7 @@ export function SwampMap() {
                           ? `${lesson.title}: текущий урок`
                           : `${lesson.title}: урок заблокирован`
                     }
-                    style={{ left: nodeX, touchAction: canEdit ? 'pan-y' : undefined }}
+                    style={{ left: nodeX, touchAction: canEdit ? 'none' : undefined }}
                     className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 shrink-0 ${
                       isActive ? 'h-24 w-24' : 'h-20 w-20'
                     } ${isClickable ? 'cursor-pointer' : ''}`}
@@ -1023,6 +1063,14 @@ export function SwampMap() {
                         />
                       </>
                     )}
+
+                    {/* Порядковый номер урока — виден на всех состояниях кувшинки. */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-xs font-extrabold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]"
+                    >
+                      {lessonIndex + 1}
+                    </span>
                   </button>
 
                   {/* Мини-окошко-превью: открывается по клику на основную кувшинку
