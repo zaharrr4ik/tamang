@@ -193,7 +193,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
       {/* Боковые индикаторы: чёткие прямоугольники вместо градиента. */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed bottom-[104px] left-0 top-[39.5vh] z-40 w-7 rounded-r-2xl border-[3px] border-l-0 border-[#141D1C] bg-[#E05A47] transition-transform duration-100 ${
+        className={`pointer-events-none fixed bottom-[104px] left-0 top-[39.5cqh] z-40 w-7 rounded-r-2xl border-[3px] border-l-0 border-[#141D1C] bg-[#E05A47] transition-transform duration-100 ${
           leftTabOffset === null ? '-translate-x-full' : ''
         }`}
         style={
@@ -204,7 +204,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed bottom-[104px] right-0 top-[39.5vh] z-40 w-7 rounded-l-2xl border-[3px] border-r-0 border-[#141D1C] bg-[#7ED957] transition-transform duration-100 ${
+        className={`pointer-events-none fixed bottom-[104px] right-0 top-[39.5cqh] z-40 w-7 rounded-l-2xl border-[3px] border-r-0 border-[#141D1C] bg-[#7ED957] transition-transform duration-100 ${
           rightTabOffset === null ? 'translate-x-full' : ''
         }`}
         style={
@@ -227,7 +227,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
                 ? 'translate-y-2 scale-[0.96] bg-[#E7D8BA]'
                 : 'translate-y-0 scale-100 bg-[#EFE1C6]';
 
-          const cardClasses = `min-h-[168px] w-full rounded-2xl border-[3px] border-[#141D1C] p-6 font-app text-lg font-bold leading-snug text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.25)] ${depthClasses}`;
+          const cardClasses = `min-h-[clamp(124px,19cqh,168px)] w-full rounded-2xl border-[3px] border-[#141D1C] p-[clamp(1rem,2.5cqh,1.5rem)] font-app text-lg font-bold leading-snug text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.25)] ${depthClasses}`;
 
           if (!isTop) {
             return (
@@ -273,12 +273,12 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
       </div>
 
       {/* Кнопки — в самом низу рабочей зоны. */}
-      <div className="mt-auto flex gap-3 pt-3">
+      <div className="mt-auto flex shrink-0 gap-3 pt-3">
         <button
           type="button"
           disabled={exitSide !== null || deck.length === 0}
           onClick={() => chooseSide('left')}
-          className="flex min-h-[56px] flex-1 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3 font-app text-[17px] font-bold text-[#141D1C] transition-colors hover:bg-[#F29E93]/40 active:translate-y-[1px] disabled:opacity-70"
+          className="flex min-h-[clamp(44px,6.5cqh,56px)] flex-1 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3 font-app text-[17px] font-bold text-[#141D1C] transition-colors hover:bg-[#F29E93]/40 active:translate-y-[1px] disabled:opacity-70"
         >
           {`← ${task.leftLabel}`}
         </button>
@@ -286,7 +286,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
           type="button"
           disabled={exitSide !== null || deck.length === 0}
           onClick={() => chooseSide('right')}
-          className="flex min-h-[56px] flex-1 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3 font-app text-[17px] font-bold text-[#141D1C] transition-colors hover:bg-[#B4E391]/40 active:translate-y-[1px] disabled:opacity-70"
+          className="flex min-h-[clamp(44px,6.5cqh,56px)] flex-1 select-none items-center justify-center rounded-2xl border-[3px] border-[#141D1C] bg-[#F7EEDB] px-3 font-app text-[17px] font-bold text-[#141D1C] transition-colors hover:bg-[#B4E391]/40 active:translate-y-[1px] disabled:opacity-70"
         >
           {`${task.rightLabel} →`}
         </button>

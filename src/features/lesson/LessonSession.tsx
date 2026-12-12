@@ -365,7 +365,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
         {/* Статистика и «Добыча» прижаты к нижней части экрана — под мостиком
             с лягушкой остаётся больше воздуха. */}
-        <div className="my-auto flex flex-col gap-3 px-4">
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto px-4 py-1">
           {/* Компактная статистика: время, ошибки и точность с первой попытки. */}
           <div className="grid grid-cols-3 gap-2.5">
             {stats.map((stat) => (
@@ -489,11 +489,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         </div>
 
         {/* Единственная победная кнопка внизу — назад на карту болота. */}
-        <div className="px-4 pb-8">
+        <div className="shrink-0 px-4 pb-[clamp(0.75rem,3cqh,2rem)] pt-1">
           <button
             type="button"
             onClick={handleExit}
-            className="flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] bg-[#B4E391] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px]"
+            className="flex min-h-[clamp(46px,7cqh,58px)] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] bg-[#B4E391] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px]"
           >
             Дальше
           </button>
@@ -627,11 +627,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
       {/* Нижняя рабочая зона: три отдельных слоя — поле с линиями ответа,
           банк слов по центру и кнопки/фидбэк у нижнего края. Поле ответа сужено
           по бокам (mx-5), банк слов почти вплотную к краям (mx-1.5), нижний слой шире (px-4). */}
-      <div className="relative z-10 flex flex-1 flex-col pb-8 pt-4">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-between pb-[clamp(0.75rem,3cqh,2rem)] pt-[clamp(0.5rem,1.8cqh,1rem)]">
         {isChunkBuilder ? (
           <>
         {/* Слой 1: поле ответа — линии и вписанные слова дальше от краёв (mx-5) */}
-        <div className="relative mx-5 flex min-h-[104px] flex-wrap content-start items-start gap-x-2 gap-y-2.5 px-1">
+        <div className="relative mx-5 flex min-h-[clamp(84px,13cqh,104px)] shrink-0 flex-wrap content-start items-start gap-x-2 gap-y-2.5 px-1">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-1 z-0"
@@ -703,14 +703,14 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         {/* Слой 2: банк слов — по центру между полем ответа и нижней панелью.
             Рендерим все слова в исходном порядке, а выбранные заменяем невидимой
             «тенью» того же размера, чтобы остальные слова не сдвигались. */}
-        <div className="my-auto mx-1.5 flex flex-wrap justify-center gap-x-3.5 gap-y-3.5">
+        <div className="my-auto mx-1.5 flex min-h-0 flex-wrap justify-center gap-x-3.5 gap-y-[clamp(0.4rem,1.4cqh,0.875rem)] overflow-y-auto py-1">
           {taskWords.map((word) => {
             if (selectedWordIds.includes(word.id)) {
               return (
                 <span
                   key={word.id}
                   aria-hidden="true"
-                  className="pointer-events-none flex min-h-[48px] select-none items-center rounded-xl border-2 border-transparent bg-[#263533]/15 px-[18px] py-2 font-app text-base font-semibold"
+                  className="pointer-events-none flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-transparent bg-[#263533]/15 px-[18px] py-2 font-app text-base font-semibold"
                 >
                   <span className="invisible">{word.text}</span>
                 </span>
@@ -723,7 +723,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                 type="button"
                 disabled={isAnswerLocked}
                 onClick={() => handleSelectWord(word.id)}
-                className="flex min-h-[48px] select-none items-center rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-[18px] py-2 font-app text-base font-semibold text-[#141D1C] disabled:opacity-50"
+                className="flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-[18px] py-2 font-app text-base font-semibold text-[#141D1C] disabled:opacity-50"
               >
                 {word.text}
               </button>
@@ -732,7 +732,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         </div>
           </>
         ) : (
-          <div className="flex flex-1 flex-col px-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
             {task.type === 'word_intro' && (
               <WordIntroBoard
                 task={task}
@@ -785,11 +785,11 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             распорку той же высоты, чтобы при появлении «Дальше» карточка
             сверху не сдвигалась. */}
         {isAnswerLocked && task.type !== 'swipe_check' ? (
-          <div className="mt-2 flex flex-col gap-4 px-4">
+          <div className="mt-2 flex shrink-0 flex-col gap-4 px-4">
             <button
               type="button"
               onClick={handleNext}
-              className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
+              className={`flex min-h-[clamp(46px,7cqh,58px)] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 font-app text-xl font-bold tracking-wide text-[#141D1C] transition-transform active:translate-y-[1px] ${
                 isWrong ? 'bg-[#F29E93]' : 'bg-[#B4E391]'
               }`}
             >
@@ -801,15 +801,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           // а после последней верной карты задание сразу завершается.
           <div aria-hidden="true" className="mt-2 min-h-[16px]" />
         ) : task.type === 'word_intro' || task.type === 'fix_error' ? (
-          <div aria-hidden="true" className="mt-2 min-h-[58px]" />
+          <div aria-hidden="true" className="mt-2 min-h-[clamp(12px,4cqh,58px)]" />
         ) : (
-          <div className="mt-2 flex flex-col gap-4 px-4">
+          <div className="mt-2 flex shrink-0 flex-col gap-4 px-4">
             {!isChunkBuilder ? (
               <button
                 type="button"
                 onClick={handleCheck}
                 disabled={selectedWordIds.length === 0}
-                className={`flex min-h-[58px] w-full select-none items-center justify-center rounded-2xl border-2 px-4 font-app text-xl font-bold tracking-wide transition-transform active:translate-y-[1px] ${
+                className={`flex min-h-[clamp(46px,7cqh,58px)] w-full select-none items-center justify-center rounded-2xl border-2 px-4 font-app text-xl font-bold tracking-wide transition-transform active:translate-y-[1px] ${
                   selectedWordIds.length === 0
                     ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
                     : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'
@@ -823,7 +823,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                   type="button"
                   onClick={handleClear}
                   disabled={selectedWords.length === 0}
-                  className={`flex min-h-[58px] flex-1 select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
+                  className={`flex min-h-[clamp(46px,7cqh,58px)] flex-1 select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-base font-bold transition-transform active:translate-y-[1px] ${
                     selectedWords.length === 0
                       ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
                       : 'border-[#141D1C] bg-[#C8D3C5] text-[#141D1C]'
@@ -835,7 +835,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                   type="button"
                   onClick={handleCheck}
                   disabled={selectedWords.length === 0}
-                  className={`flex min-h-[58px] flex-[2] select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
+                  className={`flex min-h-[clamp(46px,7cqh,58px)] flex-[2] select-none items-center justify-center rounded-2xl border-2 px-3 font-app text-lg font-bold transition-transform active:translate-y-[1px] ${
                     selectedWords.length === 0
                       ? 'border-[#6E7D78] bg-[#D6D2C4] text-[#57635F]'
                       : 'border-[#141D1C] bg-[#8ED462] text-[#141D1C]'

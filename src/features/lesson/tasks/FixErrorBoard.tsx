@@ -119,11 +119,11 @@ export function FixErrorBoard({
   );
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {isLocked ? (
         /* После проверки чат и варианты скрываются: вместо них — крупная
            структурированная плашка правила на всю рабочую зону. */
-        <div className="flex flex-1 flex-col justify-between rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] p-4 text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.28)]">
+        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto rounded-2xl border-[3px] border-[#141D1C] bg-[#EFE1C6] p-[clamp(0.75rem,1.8cqh,1rem)] text-[#141D1C] shadow-[0_4px_0_rgba(20,29,28,0.28)]">
           <div>
             <span
               className={`inline-flex w-fit items-center gap-2 rounded-xl border-2 border-[#141D1C] px-3 py-1 font-app text-sm font-extrabold uppercase ${
@@ -261,7 +261,7 @@ export function FixErrorBoard({
       {/* Нижний слот фиксированной высоты: место под кнопки замены зарезервировано
           всегда, чтобы пузыри сообщений не подпрыгивали после тапа по слову. */}
       {showCorrections ? (
-        <div className="mt-auto flex min-h-[68px] flex-wrap gap-2.5 pt-3">
+        <div className="mt-auto flex min-h-[clamp(52px,8cqh,68px)] shrink-0 flex-wrap gap-2.5 pt-3">
           {task.correctionOptions.map((option) => (
             <button
               key={option.id}
@@ -272,7 +272,7 @@ export function FixErrorBoard({
                 onTap?.();
                 onSelect(option.id);
               }}
-              className={`min-h-[58px] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-4 py-3 font-app text-[18px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+              className={`min-h-[clamp(44px,6.5cqh,58px)] flex-1 basis-[calc(33.333%-0.5rem)] select-none whitespace-normal break-words rounded-2xl border-[3px] border-[#141D1C] px-4 py-2 font-app text-[18px] font-bold text-[#141D1C] shadow-[0_3px_0_rgba(20,29,28,0.25)] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
                 option.id,
                 task.correctOptionId,
                 selectedId,
@@ -284,7 +284,7 @@ export function FixErrorBoard({
           ))}
         </div>
       ) : (
-        <div aria-hidden="true" className="mt-auto min-h-[68px] pt-3" />
+        <div aria-hidden="true" className="mt-auto min-h-[clamp(52px,8cqh,68px)] shrink-0 pt-3" />
       )}
         </>
       )}

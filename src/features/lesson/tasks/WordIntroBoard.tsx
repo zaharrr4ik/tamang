@@ -47,8 +47,8 @@ export function WordIntroBoard({
 
   return (
     <div className="flex flex-1 flex-col justify-start pt-1">
-      <div className="rounded-3xl border-[3px] border-[#141D1C] bg-[#EFE1C6] p-3.5 shadow-[0_4px_0_rgba(20,29,28,0.25)]">
-        <div className="py-1.5 text-center">
+      <div className="rounded-3xl border-[3px] border-[#141D1C] bg-[#EFE1C6] p-[clamp(0.625rem,1.6cqh,0.875rem)] shadow-[0_4px_0_rgba(20,29,28,0.25)]">
+        <div className="py-[clamp(0.125rem,0.6cqh,0.375rem)] text-center">
           <span className="inline-flex items-center rounded-full bg-[#141D1C] px-3.5 py-1 font-app text-[11px] font-bold uppercase tracking-wider text-[#EFE1C6]">
             Новое выражение
           </span>
@@ -60,7 +60,7 @@ export function WordIntroBoard({
           )}
         </div>
 
-        <div className="mt-2.5 flex flex-col gap-2">
+        <div className="mt-[clamp(0.375rem,1.1cqh,0.625rem)] flex flex-col gap-[clamp(0.35rem,0.9cqh,0.5rem)]">
           {task.options.map((option) => (
             <button
               key={option.id}
@@ -71,7 +71,7 @@ export function WordIntroBoard({
                 onTap?.();
                 onSelect(option.id);
               }}
-              className={`flex min-h-[46px] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 py-2 text-center font-app text-base font-bold text-[#141D1C] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+              className={`flex min-h-[clamp(38px,5.4cqh,46px)] w-full select-none items-center justify-center rounded-2xl border-2 border-[#141D1C] px-4 py-1.5 text-center font-app text-base font-bold text-[#141D1C] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
                 option.id,
                 task.correctOptionId,
                 selectedId,

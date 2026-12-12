@@ -45,9 +45,9 @@ export function ContextChoiceBoard({
   const isLocked = status === 'correct' || status === 'wrong';
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-[clamp(0.4rem,1.2cqh,0.75rem)]">
       {task.speakerLine !== undefined && (
-        <div className="rounded-2xl border-2 border-[#141D1C] bg-[#F7EEDB] px-4 py-3">
+        <div className="rounded-2xl border-2 border-[#141D1C] bg-[#F7EEDB] px-4 py-[clamp(0.5rem,1.3cqh,0.75rem)]">
           <p className="font-app text-[11px] font-semibold uppercase tracking-wide text-[#141D1C]/60">
             Собеседник:
           </p>
@@ -57,7 +57,7 @@ export function ContextChoiceBoard({
         </div>
       )}
 
-      <div className="flex flex-1 flex-col justify-center gap-2.5">
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-[clamp(0.375rem,1cqh,0.625rem)]">
         {task.options.map((option) => (
           <button
             key={option.id}
@@ -68,7 +68,7 @@ export function ContextChoiceBoard({
               onTap?.();
               onSelect(option.id);
             }}
-            className={`min-h-[52px] w-full select-none rounded-2xl border-2 border-[#141D1C] px-4 py-3 text-left font-app text-[15px] font-bold text-[#141D1C] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
+            className={`min-h-[clamp(42px,6cqh,52px)] w-full select-none rounded-2xl border-2 border-[#141D1C] px-4 py-[clamp(0.45rem,1.2cqh,0.75rem)] text-left font-app text-[15px] font-bold text-[#141D1C] transition-colors active:translate-y-[1px] disabled:active:translate-y-0 ${optionTone(
               option.id,
               task.correctOptionId,
               selectedId,
