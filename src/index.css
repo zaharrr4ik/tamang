@@ -350,6 +350,48 @@ html.dark {
   }
 }
 
+/* Плавное зависание актёра сцены вверх-вниз. */
+@keyframes scene-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Лёгкое покачивание актёра сцены наклоном. */
+@keyframes scene-wiggle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+/* Периодический подпрыг на месте с лёгким приседанием перед прыжком. */
+@keyframes scene-hop-loop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.06, 0.94);
+  }
+  40% {
+    transform: translateY(-14px) scale(0.96, 1.04);
+  }
+  70% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+  85% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
 .animate-pixel-bob {
   animation: pixel-bob 3.2s ease-in-out infinite;
 }
@@ -366,11 +408,29 @@ html.dark {
   animation: hop-squash 260ms ease-out both;
 }
 
+.animate-scene-float {
+  transform-origin: 50% 100%;
+  animation: scene-float 2.6s ease-in-out infinite;
+}
+
+.animate-scene-wiggle {
+  transform-origin: 50% 100%;
+  animation: scene-wiggle 1.8s ease-in-out infinite;
+}
+
+.animate-scene-hop {
+  transform-origin: 50% 100%;
+  animation: scene-hop-loop 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pixel-bob,
   .animate-pixel-pop,
   .animate-pet-rise,
   .animate-hop-squash,
+  .animate-scene-float,
+  .animate-scene-wiggle,
+  .animate-scene-hop,
   .animate-float,
   .animate-pop {
     animation: none !important;

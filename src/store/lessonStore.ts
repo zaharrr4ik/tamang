@@ -8,6 +8,7 @@ import type {
   LessonStatus,
   LessonTask,
   LessonTaskStatus,
+  TaskScene,
 } from '@/types';
 import {
   LESSON_CORRECT_MOOD_GAIN,
@@ -232,6 +233,11 @@ export interface LessonStoreState {
     lessonId: string,
     patch: { mapX?: number; afterLessonId?: string },
   ): void;
+  /**
+   * Сохранить визуальную сцену задания (лягушки-актёры и декорации).
+   * Пустая сцена удаляет поле `scene` у задания. Урок попадает в `customLessons`.
+   */
+  updateTaskScene(lessonId: string, taskId: string, scene: TaskScene | undefined): void;
 }
 
 /** Что сохраняется в localStorage: прогресс основных и бонусных уроков. */
@@ -822,6 +828,47 @@ export const useLessonStore = create<LessonStoreState>()(
           }
         }
 
+        const byId = new Map<string, Lesson>(
+          state.customLessons.map((lesson) => [lesson.id, lesson]),
+        );
+        byId.set(lessonId, next);
+        const customLessons = [...byId.values()];
+        saveCustomLessons(customLessons);
+        set({ customLessons, lessons: mergeLessons(customLessons) });
+      },
+
+      updateTaskScene: (lessonId, taskId, scene) => {
+        const state = get();
+        const current =
+          state.customLessons.find((lesson) => lesson.id === lessonId) ??
+          state.lessons.find((lesson) => lesson.id === lessonId);
+        if (!current) {
+          return;
+        }
+
+        let isTaskFound = false;
+        const tasks = current.tasks.map((task): LessonTask => {
+          if (task.id !== taskId) {
+            return task;
+          }
+          isTaskFound = true;
+          const nextTask: LessonTask = { ...task };
+          // Пустая сцена (без лягушек и декораций) — это отсутствие поля scene.
+          if (
+            !scene ||
+            ((scene.frogs?.length ?? 0) === 0 && (scene.props?.length ?? 0) === 0)
+          ) {
+            delete nextTask.scene;
+          } else {
+            nextTask.scene = scene;
+          }
+          return nextTask;
+        });
+        if (!isTaskFound) {
+          return;
+        }
+
+        const next: Lesson = { ...current, tasks };
         const byId = new Map<string, Lesson>(
           state.customLessons.map((lesson) => [lesson.id, lesson]),
         );

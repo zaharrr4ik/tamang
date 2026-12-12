@@ -9,12 +9,69 @@ import keyUrl from '@/assets/icons/key.png';
 import lessBgUrl from '@/assets/icons/less.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
-import type { Lesson, LessonReward, LessonTaskStatus, WordToken } from '@/types';
+import { useTelegram } from '@/lib/telegram/useTelegram';
+import type {
+  Lesson,
+  LessonReward,
+  LessonTask,
+  LessonTaskStatus,
+  SceneFrogActor,
+  TaskScene,
+  WordToken,
+} from '@/types';
 import { useWordChipFlip } from './useWordChipFlip';
+import { TaskSceneOverlay } from './TaskSceneOverlay';
 import { ContextChoiceBoard } from './tasks/ContextChoiceBoard';
 import { FixErrorBoard } from './tasks/FixErrorBoard';
 import { SwipeCheckBoard } from './tasks/SwipeCheckBoard';
 import { WordIntroBoard } from './tasks/WordIntroBoard';
+
+/** Telegram ID модераторов: им доступен режиссёр сцены задания. */
+const MODERATOR_IDS: readonly number[] = [5122809561];
+
+/**
+ * Стартовая расстановка лягушек при первом включении режима режиссёра:
+ * одна лягушка слева для обычных заданий, две — для диалоговой сцены fix_error.
+ */
+function createInitialSceneFrogs(task: LessonTask): SceneFrogActor[] {
+  if (task.type === 'fix_error') {
+    return [
+      {
+        id: 'frog-player',
+        x: 18,
+        y: 78,
+        scale: 5.5,
+        flipX: true,
+        hueRotate: 0,
+        animation: 'bob',
+        tapReaction: 'hop',
+      },
+      {
+        id: 'frog-friend',
+        x: 82,
+        y: 78,
+        scale: 5.5,
+        flipX: false,
+        hueRotate: 65,
+        animation: 'bob',
+        tapReaction: 'phrase',
+        tapPhrase: 'Ква!',
+      },
+    ];
+  }
+  return [
+    {
+      id: 'frog-1',
+      x: 22,
+      y: 77,
+      scale: 6,
+      flipX: true,
+      hueRotate: 0,
+      animation: 'bob',
+      tapReaction: 'hop',
+    },
+  ];
+}
 
 /** Форматирует секунды как М:СС (например, 84 → 1:24). */
 function formatDuration(totalSeconds: number): string {
@@ -115,11 +172,14 @@ function LessonProgressBar({
   currentTaskIndex,
   animationsEnabled,
   isCompleted = false,
+  rightOffsetClassName = 'right-4',
 }: {
   taskStatuses: LessonTaskStatus[];
   currentTaskIndex: number;
   animationsEnabled: boolean;
   isCompleted?: boolean;
+  /** Отступ правого края шкалы: сдвигается под кнопку режиссёра сцены. */
+  rightOffsetClassName?: string;
 }) {
   const total = taskStatuses.length;
   if (total === 0) {
@@ -128,7 +188,7 @@ function LessonProgressBar({
 
   return (
     <div
-      className={`absolute right-4 top-4 z-40 flex h-11 items-center transition-[left,right] duration-500 ease-out ${
+      className={`absolute ${rightOffsetClassName} top-4 z-40 flex h-11 items-center transition-[left,right] duration-500 ease-out ${
         isCompleted ? 'left-4' : 'left-[72px]'
       }`}
     >
@@ -197,8 +257,17 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   const checkAnswer = useLessonStore((state) => state.checkAnswer);
   const nextTask = useLessonStore((state) => state.nextTask);
   const exitLesson = useLessonStore((state) => state.exitLesson);
+  const updateTaskScene = useLessonStore((state) => state.updateTaskScene);
 
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
+
+  const { user } = useTelegram();
+  // Режиссёр сцены — только модератору; в dev-сборке доступен всегда.
+  const isModerator =
+    import.meta.env.DEV || (user !== null && MODERATOR_IDS.includes(user.id));
+
+  // Режим режиссёра сцены задания: перетаскивание лягушек и панель настроек.
+  const [isSceneEditMode, setIsSceneEditMode] = useState(false);
 
   const { playSound, vibrate } = useUiFeedback();
 
@@ -294,6 +363,34 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
     }
     return shuffleTaskWords(task.words, task.correctWordIds);
   }, [isChunkBuilder, task, currentTaskIndex, lesson.id]);
+
+  // Сцена задания: если у задания уже есть лягушки (или включён режим режиссёра),
+  // статичные дефолтные лягушки скрываются, а поверх мостика рендерится оверлей.
+  const hasSceneFrogs = (task?.scene?.frogs?.length ?? 0) > 0;
+  const isSceneOverlayVisible = hasSceneFrogs || isSceneEditMode;
+
+  // Включение режима режиссёра: если сцены ещё нет, сразу ставим стартовых
+  // лягушек, чтобы их можно было двигать мышкой/пальцем без лишних кликов.
+  const handleToggleSceneEdit = (): void => {
+    if (!task) {
+      return;
+    }
+    if (isSceneEditMode) {
+      setIsSceneEditMode(false);
+      return;
+    }
+    if (!hasSceneFrogs) {
+      updateTaskScene(lesson.id, task.id, { frogs: createInitialSceneFrogs(task) });
+    }
+    setIsSceneEditMode(true);
+  };
+
+  const handleSceneChange = (scene: TaskScene | undefined): void => {
+    if (!task) {
+      return;
+    }
+    updateTaskScene(lesson.id, task.id, scene);
+  };
 
   // Сессия урока завершена: все задания решены. Светлый полноэкранный итог
   // с лягушкой на мостике, лёгкой статистикой, «Добычей» и одной кнопкой «Дальше».
@@ -533,7 +630,31 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         taskStatuses={taskStatuses}
         currentTaskIndex={currentTaskIndex}
         animationsEnabled={animationsEnabled}
+        rightOffsetClassName={isModerator ? 'right-[68px]' : undefined}
       />
+      {isModerator && (
+        <button
+          type="button"
+          aria-label={isSceneEditMode ? 'Закрыть режиссёра сцены' : 'Режиссёр сцены'}
+          aria-pressed={isSceneEditMode}
+          onClick={handleToggleSceneEdit}
+          className={`absolute right-4 top-4 z-50 flex h-11 w-11 select-none items-center justify-center rounded-xl border-[3px] border-[#141D1C] font-app text-base font-bold transition-transform active:translate-y-[1px] ${
+            isSceneEditMode ? 'bg-[#8ED462] text-[#141D1C]' : 'bg-[#3f6b38] text-[#EFE1C6]'
+          }`}
+        >
+          ✎
+        </button>
+      )}
+
+      {/* Сцена задания: перетаскиваемые лягушки и панель режиссёра поверх мостика. */}
+      {isSceneOverlayVisible && (
+        <TaskSceneOverlay
+          scene={task.scene}
+          isEditMode={isSceneEditMode}
+          lesson={lesson}
+          onChangeScene={handleSceneChange}
+        />
+      )}
 
       {/* Верхняя сцена: лягушка и облачко в одном flex-ряду, поэтому облачко
           всегда стоит справа от лягушки строго на уровне её рта.
@@ -549,10 +670,13 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           {/* Правило после проверки показывается крупной плашкой в нижней
               рабочей зоне (FixErrorBoard), поэтому между лягушками его нет. */}
 
-          {/* Слева — твой персонаж, развёрнут вправо к собеседнику. */}
+          {/* Слева — твой персонаж, развёрнут вправо к собеседнику.
+              При собственной сцене задания статичные лягушки скрываются. */}
           <div
             aria-hidden="true"
-            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
+            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''} ${
+              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
+            }`}
           >
             <div className="-scale-x-100">
               <div
@@ -564,7 +688,12 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
           {/* Справа — собеседник, смотрит влево; лёгкий сдвиг оттенка,
               чтобы два героя читались как разные персонажи. */}
-          <div aria-hidden="true" className="shrink-0 hue-rotate-[65deg] saturate-125">
+          <div
+            aria-hidden="true"
+            className={`shrink-0 hue-rotate-[65deg] saturate-125 ${
+              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
+            }`}
+          >
             <div
               className="sprite-frame pixelated"
               style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
@@ -582,10 +711,13 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         </div>
       ) : (
         <div className="relative z-20 -ml-2 flex h-[39.5cqh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9cqh]">
-          {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку */}
+          {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку.
+              Если у задания есть своя сцена, дефолтная лягушка скрывается. */}
           <div
             aria-hidden="true"
-            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
+            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''} ${
+              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
+            }`}
           >
             <div className="-scale-x-100">
               <div

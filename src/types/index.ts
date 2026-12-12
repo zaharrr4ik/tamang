@@ -70,6 +70,52 @@ export interface TaskMedia {
   scale?: number;
 }
 
+/** Циклическая анимация лягушки на сцене задания. */
+export type SceneAnimation = 'none' | 'bob' | 'hop' | 'float' | 'wiggle';
+
+/** Реакция лягушки на клик/тап по ней на сцене задания. */
+export type SceneTapReaction = 'none' | 'hop' | 'hearts' | 'phrase';
+
+/** Лягушка-актёр сцены задания: позиция и вид задаются режиссёром сцены. */
+export interface SceneFrogActor {
+  id: string;
+  /** Процент от ширины сцены (0..100). */
+  x: number;
+  /** Процент от высоты сцены (0..100). */
+  y: number;
+  /** Масштаб спрайта, например 2..8. */
+  scale: number;
+  flipX: boolean;
+  /** Поворот оттенка, 0..360 градусов. */
+  hueRotate: number;
+  animation: SceneAnimation;
+  /** Необязательное облачко речи рядом с доп. лягушкой. */
+  phrase?: string;
+  tapReaction?: SceneTapReaction;
+  /** Фраза, которая всплывает при клике/тапе на лягушку. */
+  tapPhrase?: string;
+}
+
+/** PNG-декорация сцены задания (задел под Этап 2). */
+export interface ScenePropItem {
+  id: string;
+  src: string;
+  label?: string;
+  x: number;
+  y: number;
+  widthPx: number;
+  flipX: boolean;
+  layer: 'back' | 'front';
+  animation?: SceneAnimation;
+  tapPhrase?: string;
+}
+
+/** Визуальная сцена задания: актёры и декорации поверх верхней сцены мостика. */
+export interface TaskScene {
+  frogs?: SceneFrogActor[];
+  props?: ScenePropItem[];
+}
+
 /** Словарь конкретного урока: фразы и отдельные слова (ключи — как в тексте). */
 export interface LessonDictionary {
   phrases?: Record<string, string>;
@@ -104,6 +150,8 @@ interface BaseLessonTask {
   petExpression?: PetExpression;
   /** Медиа задания: картинка/анимация и её позиция (визуальный редактор — позже). */
   media?: TaskMedia;
+  /** Визуальная сцена задания: лягушки-актёры и декорации (режиссёр сцены). */
+  scene?: TaskScene;
 }
 
 /** 1. Знакомство / карточка-разогрев: новое слово/фраза + 2–3 кнопки перевода. */
