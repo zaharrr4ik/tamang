@@ -164,15 +164,17 @@ export function TranslatableText({
             key={token.id}
             className={
               isTranslatable
-                ? `cursor-pointer rounded-md font-extrabold${isSelected ? " bg-[#DCEBC7]" : ""}`
+                ? `cursor-pointer font-extrabold${
+                    isSelected ? " rounded-md bg-[#DCEBC7]" : ""
+                  }`
                 : undefined
             }
             style={
               isTranslatable
                 ? isSelected
                   ? {
-                      outline: "2px dashed rgba(20, 29, 28, 0.75)",
-                      outlineOffset: "2px",
+                      outline: "1.5px dashed rgba(20, 29, 28, 0.75)",
+                      outlineOffset: "0px",
                       // Тот же отступ, что и в покое — геометрия при тапе не меняется.
                       paddingBottom: "2px",
                     }
