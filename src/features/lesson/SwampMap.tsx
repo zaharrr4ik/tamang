@@ -269,6 +269,9 @@ export function SwampMap() {
   const unlockBonusLesson = useLessonStore((state) => state.unlockBonusLesson);
   const importCustomLessons = useLessonStore((state) => state.importCustomLessons);
   const updateLessonPlacement = useLessonStore((state) => state.updateLessonPlacement);
+  const moveLessonToIndex = useLessonStore((state) => state.moveLessonToIndex);
+  const removeCustomLesson = useLessonStore((state) => state.removeCustomLesson);
+  const customLessons = useLessonStore((state) => state.customLessons);
   const keys = usePetStore((state) => state.keys);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   // Узел, для которого открыто мини-окошко-превью; null — окошко закрыто.
@@ -276,6 +279,8 @@ export function SwampMap() {
   // Режим правки карты: перетаскивание кувшинок по X и настройка позиции на тропе.
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  // Кувшинка, которую сейчас тащат: для неё рисуем подсветку и подпись названия.
+  const [draggingLessonId, setDraggingLessonId] = useState<string | null>(null);
   // Правка карты доступна только модератору и только в режиме редактирования.
   const canEdit = isModerator && isEditMode;
   // Активное перетаскивание кувшинки: отличаем drag (> 5px) от тапа.
@@ -541,15 +546,10 @@ export function SwampMap() {
   };
 
   /**
-   * Ставит урок на позицию targetLessonIndex среди остальных уроков:
-   * afterLessonId — id предыдущего урока либо '__start__' для самого начала.
+   * Порядок на тропе меняет стор `moveLessonToIndex` из useLessonStore:
+   * он раскладывает явные `order` для всех уроков, поэтому перестановка
+   * детерминирована и не зависит от `afterLessonId`/порядка мержа.
    */
-  const moveLessonToIndex = (lessonId: string, targetLessonIndex: number): void => {
-    const otherLessons = lessons.filter((lesson) => lesson.id !== lessonId);
-    const clamped = Math.max(0, Math.min(targetLessonIndex, otherLessons.length));
-    const afterLessonId = clamped === 0 ? '__start__' : otherLessons[clamped - 1].id;
-    updateLessonPlacement(lessonId, { afterLessonId });
-  };
 
   /** Начало перетаскивания кувшинки: запоминаем стартовую точку и место на тропе. */
   const handleNodePointerDown = (
@@ -569,6 +569,7 @@ export function SwampMap() {
       moved: false,
       pointerId: event.pointerId,
     };
+    setDraggingLessonId(lesson.id);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -620,6 +621,7 @@ export function SwampMap() {
 
   /** Конец drag: обычный тап (сдвиг <= 5px) открывает настройку позиции урока. */
   const handleNodePointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    setDraggingLessonId(null);
     if (!canEdit) {
       return;
     }
@@ -813,6 +815,18 @@ export function SwampMap() {
                   >
                     Скачать JSON
                   </button>
+                  {customLessons.some((item) => item.id === editLesson.id) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeCustomLesson(editLesson.id);
+                        setEditingLessonId(null);
+                      }}
+                      className="rounded-xl border-2 border-[#141D1C] bg-[#F29E93] px-3 py-1.5 font-app text-sm font-bold leading-none text-[#141D1C] active:translate-y-[1px]"
+                    >
+                      Удалить
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -886,6 +900,9 @@ export function SwampMap() {
               const isLocked = lessonIndex > activeIndex;
               // В режиме правки доступны все кувшинки, включая заблокированные.
               const isClickable = canEdit || lessonIndex <= activeIndex;
+              // Подсветка узла, который тащат или настраивают: чтобы не терять его среди соседей.
+              const isDraggingLesson = draggingLessonId === lesson.id;
+              const isEditingLesson = editingLessonId === lesson.id;
               const attachedBonuses = bonusLessons.filter(
                 (bonus) => bonus.anchorLessonId === lesson.id,
               );
@@ -899,7 +916,7 @@ export function SwampMap() {
                 <div
                   key={lesson.id}
                   className={`absolute inset-x-0 flex h-20 items-center justify-center ${
-                    isSelectedHere ? 'z-30' : 'z-10'
+                    isSelectedHere || isDraggingLesson || isEditingLesson ? 'z-30' : 'z-10'
                   }`}
                   style={{ top: nodeCenters[slotIndex] - 40 }}
                 >
@@ -1015,7 +1032,11 @@ export function SwampMap() {
                     style={{ left: nodeX, touchAction: canEdit ? 'none' : undefined }}
                     className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 shrink-0 ${
                       isActive ? 'h-24 w-24' : 'h-20 w-20'
-                    } ${isClickable ? 'cursor-pointer' : ''}`}
+                    } ${isClickable ? 'cursor-pointer' : ''} ${
+                      isDraggingLesson || isEditingLesson
+                        ? 'rounded-full ring-4 ring-[#8ED462]'
+                        : ''
+                    }`}
                   >
                     {/* Пройденный урок: кувшинка и столько звёзд, сколько заработано. */}
                     {isCompleted && (
@@ -1067,10 +1088,21 @@ export function SwampMap() {
                     {/* Порядковый номер урока — виден на всех состояниях кувшинки. */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg border-2 border-[#141D1C] bg-[#EFE1C6] px-2 py-0.5 font-app text-xs font-extrabold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]"
+                      className="pointer-events-none absolute bottom-0 left-1/2 z-20 min-w-[28px] -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-[#141D1C] bg-[#EFE1C6] px-2.5 py-[3px] text-center font-app text-xs font-extrabold leading-none text-[#141D1C] shadow-[0_2px_0_rgba(20,29,28,0.3)]"
                     >
                       {lessonIndex + 1}
                     </span>
+
+                    {/* В режиме правки под номером видно название: при перетаскивании
+                        кувшинки не сливаются и понятно, какой урок куда встал. */}
+                    {canEdit && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-full left-1/2 z-20 mt-0.5 max-w-[120px] -translate-x-1/2 truncate rounded-md border border-[#141D1C] bg-[#F7EEDB]/95 px-1.5 py-0.5 font-app text-[10px] font-bold leading-none text-[#141D1C]"
+                      >
+                        {lesson.title}
+                      </span>
+                    )}
                   </button>
 
                   {/* Мини-окошко-превью: открывается по клику на основную кувшинку
