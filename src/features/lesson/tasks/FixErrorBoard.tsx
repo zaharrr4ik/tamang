@@ -196,8 +196,8 @@ export function FixErrorBoard({
                           // Контур рисуем поверх текста — он не влияет на ширину кнопки и пузыря.
                           outline: isLocked
                             ? '2px solid #141D1C'
-                            : '2px dashed rgba(20, 29, 28, 0.8)',
-                          outlineOffset: '2px',
+                            : '1.5px dashed rgba(20, 29, 28, 0.8)',
+                          outlineOffset: '0px',
                         }}
                       >
                         {selectedOption ? selectedOption.text : token.text}
