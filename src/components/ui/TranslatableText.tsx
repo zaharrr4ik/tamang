@@ -166,7 +166,7 @@ export function TranslatableText({
               isTranslatable
                 ? `cursor-pointer font-extrabold${
                     isSelected
-                      ? " rounded-md bg-[#DCEBC7] px-1.5 -mx-1.5 py-[2px] box-decoration-clone"
+                      ? " rounded-md bg-[#DCEBC7] px-[3px] -mx-[3px] py-[2px] box-decoration-clone"
                       : ""
                   }`
                 : undefined
@@ -176,7 +176,7 @@ export function TranslatableText({
                 ? isSelected
                   ? {
                       outline: "1.5px dashed rgba(20, 29, 28, 0.75)",
-                      outlineOffset: "1px",
+                      outlineOffset: "0px",
                       // Вертикальный отступ задаёт py-[2px]: рамка не липнет к буквам.
                     }
                   : {

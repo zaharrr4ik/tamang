@@ -188,7 +188,7 @@ export function FixErrorBoard({
                         disabled={isLocked}
                         aria-label={`Слово с ошибкой: ${token.text}`}
                         onClick={onTapErrorWord}
-                        className={`inline rounded-md font-extrabold ${correctedWordTone(
+                        className={`inline rounded-md px-[3px] -mx-[3px] py-[2px] box-decoration-clone font-extrabold ${correctedWordTone(
                           isLocked,
                           isCorrect,
                         )}`}
