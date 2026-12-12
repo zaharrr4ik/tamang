@@ -82,8 +82,13 @@ export function TranslatableText({
     const popover = popoverRef.current;
     if (!popover) return;
 
-    const viewportWidth = window.innerWidth;
-    const maxWidth = Math.min(448, viewportWidth - 24);
+    // Поповер ограничиваем рамкой телефона ([data-app-shell]), а не окном:
+    // на широком экране рамка отцентрирована и уже вьюпорта.
+    const shellRect = active.anchor.closest('[data-app-shell]')?.getBoundingClientRect();
+    const boundsLeft = shellRect ? shellRect.left : 0;
+    const boundsRight = shellRect ? shellRect.right : window.innerWidth;
+    const availableWidth = boundsRight - boundsLeft;
+    const maxWidth = Math.min(448, availableWidth - 24);
     popover.style.maxWidth = `${maxWidth}px`;
 
     const popoverWidth = Math.min(popover.getBoundingClientRect().width, maxWidth);
@@ -97,8 +102,8 @@ export function TranslatableText({
       active.anchor.getBoundingClientRect();
     const desiredCenter = anchorRect.left + anchorRect.width / 2;
 
-    const minCenter = 12 + halfWidth;
-    const maxCenter = Math.max(minCenter, viewportWidth - 12 - halfWidth);
+    const minCenter = boundsLeft + 12 + halfWidth;
+    const maxCenter = Math.max(minCenter, boundsRight - 12 - halfWidth);
     const center = Math.min(Math.max(desiredCenter, minCenter), maxCenter);
 
     const arrowLimit = Math.max(0, halfWidth - 16);

@@ -132,7 +132,7 @@ function LessonPreviewPopover({
     <div
       role="dialog"
       aria-label={`${lesson.title}: превью урока`}
-      className={`absolute z-30 w-64 max-w-[calc(100vw-2rem)] ${
+      className={`absolute z-30 w-64 max-w-[calc(100%-1rem)] ${
         NODE_ANCHOR_CLASS[anchorX]
       } ${
         isBottomRow ? 'bottom-full mb-2' : 'top-full mt-2'
@@ -431,7 +431,10 @@ export function SwampMap() {
       return;
     }
     const chapterTop = chapterSlot.getBoundingClientRect().top;
-    setChapterTitle(chapterTop <= 88 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
+    // На ПК рамка телефона отцентрирована и имеет отступ сверху, поэтому
+    // порог шапки считаем от верхней границы самого контейнера карты.
+    const containerTop = scrollRef.current?.getBoundingClientRect().top ?? 0;
+    setChapterTitle(chapterTop - containerTop <= 88 ? CHAPTER_2_TITLE : CHAPTER_1_TITLE);
   }, [activeIndex, lessons.length]);
 
   // При открытии карты сразу показываем текущий урок и синхронизируем шапку с разделителем.
@@ -642,7 +645,7 @@ export function SwampMap() {
   return (
     <div
       ref={scrollRef}
-      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
+      className="absolute inset-0 z-50 overflow-y-auto overscroll-contain bg-[#2f6b5c]"
       aria-label="Карта главы"
     >
       <div
@@ -654,7 +657,7 @@ export function SwampMap() {
         {selectedNode !== null && (
           <div
             aria-hidden="true"
-            className="fixed inset-0 z-20"
+            className="absolute inset-0 z-20"
             onClick={() => setSelectedNode(null)}
           />
         )}

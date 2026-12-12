@@ -65,7 +65,7 @@ function shuffleTaskWords(words: WordToken[], correctWordIds?: string[]): WordTo
  */
 function LessonStage({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 bg-[#263533]">
+    <div className="absolute inset-0 z-50 bg-[#263533]">
       <div
         className="relative mx-auto flex h-full w-full max-w-md flex-col bg-[length:100%_100%] bg-no-repeat"
         style={{ backgroundImage: `url(${lessBgUrl})` }}
@@ -335,7 +335,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         />
 
         {/* Верхняя сцена: лягушка на мостике и облачко-крем-брюле с итогом. */}
-        <div className="relative z-20 -ml-2 flex h-[39.5vh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9vh]">
+        <div className="relative z-20 -ml-2 flex h-[39.5cqh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9cqh]">
           <div
             aria-hidden="true"
             className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
@@ -537,15 +537,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
       {/* Верхняя сцена: лягушка и облачко в одном flex-ряду, поэтому облачко
           всегда стоит справа от лягушки строго на уровне её рта.
-          Высота сцены жёстко зафиксирована (h-[39.5vh], shrink-0), а pb-[9vh]
-          отводит место под мостик: 39.5vh − 9vh = 30.5vh контента, поэтому лапки
+          Высота сцены жёстко зафиксирована (h-[39.5cqh], shrink-0), а pb-[9cqh]
+          отводит место под мостик: 39.5cqh − 9cqh = 30.5cqh контента, поэтому лапки
           лягушки и граница нижней рабочей зоны (линии ответа) стоят на прежнем
           месте и не сдвигаются при появлении перевода. Облачко при ошибке растёт
           вверх (self-end) в свободную зону под шкалой прогресса. */}
       {task.type === 'fix_error' ? (
         /* Диалоговая сцена: два собеседника друг напротив друга. Вся переписка
            переехала в мессенджер ниже, поэтому облачка на мостике больше нет. */
-        <div className="relative z-20 flex h-[39.5vh] shrink-0 items-end justify-between px-1 pb-[9vh]">
+        <div className="relative z-20 flex h-[39.5cqh] shrink-0 items-end justify-between px-1 pb-[9cqh]">
           {/* Правило после проверки показывается крупной плашкой в нижней
               рабочей зоне (FixErrorBoard), поэтому между лягушками его нет. */}
 
@@ -581,7 +581,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
           </div>
         </div>
       ) : (
-        <div className="relative z-20 -ml-2 flex h-[39.5vh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9vh]">
+        <div className="relative z-20 -ml-2 flex h-[39.5cqh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9cqh]">
           {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку */}
           <div
             aria-hidden="true"
