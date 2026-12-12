@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
 import { TranslatableText } from '@/components/ui/TranslatableText';
@@ -22,6 +22,41 @@ function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor(safeSeconds / 60);
   const seconds = safeSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+/**
+ * Перемешивает банк слов задания Фишером–Йетсом.
+ * Несколько попыток нужны, чтобы случайно не выпал готовый правильный ответ
+ * (порядок `correctWordIds`) или исходный порядок — тогда вместо перемешивания
+ * игрок видел бы уже собранную фразу или неизменённый банк.
+ */
+function shuffleTaskWords(words: WordToken[], correctWordIds?: string[]): WordToken[] {
+  if (words.length <= 1) {
+    return words;
+  }
+
+  const originalIds = words.map((word) => word.id);
+  const distinctTexts = new Set(words.map((word) => word.text)).size === words.length;
+  const matchesCorrectOrder = (candidate: WordToken[]): boolean =>
+    correctWordIds !== undefined &&
+    correctWordIds.length === words.length &&
+    candidate.every((word, index) => word.id === correctWordIds[index]);
+  const matchesOriginalOrder = (candidate: WordToken[]): boolean =>
+    distinctTexts && candidate.every((word, index) => word.id === originalIds[index]);
+
+  let result = [...words];
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const shuffled = [...words];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    result = shuffled;
+    if (!matchesCorrectOrder(result) && !matchesOriginalOrder(result)) {
+      break;
+    }
+  }
+  return result;
 }
 
 /**
@@ -461,7 +496,12 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   // Сборка из слов — единственная механика, которой нужны words/translation.
   const isChunkBuilder = !task.type || task.type === 'chunk_builder';
   const isErrorWordTapped = task.type === 'fix_error' && tappedErrorTaskId === task.id;
-  const taskWords: WordToken[] = isChunkBuilder ? task.words : [];
+  const taskWords = useMemo<WordToken[]>(() => {
+    if (!isChunkBuilder) {
+      return [];
+    }
+    return shuffleTaskWords(task.words, task.correctWordIds);
+  }, [isChunkBuilder, task, currentTaskIndex, lesson.id]);
   const selectedWords: WordToken[] = isChunkBuilder
     ? selectedWordIds
         .map((wordId) => taskWords.find((word) => word.id === wordId))

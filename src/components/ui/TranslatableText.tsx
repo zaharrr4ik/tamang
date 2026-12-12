@@ -165,7 +165,9 @@ export function TranslatableText({
             className={
               isTranslatable
                 ? `cursor-pointer font-extrabold${
-                    isSelected ? " rounded-md bg-[#DCEBC7]" : ""
+                    isSelected
+                      ? " rounded-md bg-[#DCEBC7] px-1.5 -mx-1.5 py-[2px] box-decoration-clone"
+                      : ""
                   }`
                 : undefined
             }
@@ -174,9 +176,8 @@ export function TranslatableText({
                 ? isSelected
                   ? {
                       outline: "1.5px dashed rgba(20, 29, 28, 0.75)",
-                      outlineOffset: "0px",
-                      // Тот же отступ, что и в покое — геометрия при тапе не меняется.
-                      paddingBottom: "2px",
+                      outlineOffset: "1px",
+                      // Вертикальный отступ задаёт py-[2px]: рамка не липнет к буквам.
                     }
                   : {
                       // Пунктир рисуем градиентом: не добавляет рамки и не влияет на размеры.
