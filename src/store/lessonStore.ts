@@ -216,6 +216,12 @@ export interface LessonStoreState {
   resetProgress(): void;
   /** Импорт JSON-уроков: обновляет существующие по id и добавляет новые. */
   importCustomLessons(lessons: Lesson[]): void;
+  /**
+   * Детерминированно переместить урок на позицию `targetIndex` (индекс в
+   * итоговом списке `lessons`, 0 — начало). Всем урокам проставляется явный
+   * `order`, поле `afterLessonId` снимается.
+   */
+  moveLessonToIndex(lessonId: string, targetIndex: number): void;
   /** Удалить пользовательский урок по id (встроенный вернётся в исходном виде). */
   removeCustomLesson(lessonId: string): void;
   /**
@@ -742,10 +748,27 @@ export const useLessonStore = create<LessonStoreState>()(
         if (incomingLessons.length === 0) {
           return;
         }
+        // Новые уроки без order/afterLessonId получают явный order сразу за
+        // последним известным — так они встают в конец и не ломают порядок
+        // уже расставленных уроков (иначе sortLessonsByOrder отправил бы их
+        // в «хвост» без гарантии стабильности между импортами).
+        let nextOrder =
+          get().lessons.reduce(
+            (max, lesson) => (typeof lesson.order === 'number' ? Math.max(max, lesson.order) : max),
+            -1,
+          ) + 1;
+        const normalizedIncoming = incomingLessons.map((lesson) => {
+          if (typeof lesson.order === 'number' || typeof lesson.afterLessonId === 'string') {
+            return lesson;
+          }
+          const next: Lesson = { ...lesson, order: nextOrder };
+          nextOrder += 1;
+          return next;
+        });
         const byId = new Map<string, Lesson>(
           get().customLessons.map((lesson) => [lesson.id, lesson]),
         );
-        incomingLessons.forEach((lesson) => byId.set(lesson.id, lesson));
+        normalizedIncoming.forEach((lesson) => byId.set(lesson.id, lesson));
         const customLessons = [...byId.values()];
         const lessons = mergeLessons(customLessons);
         saveCustomLessons(customLessons);
@@ -754,7 +777,7 @@ export const useLessonStore = create<LessonStoreState>()(
         // если после импортированного урока есть пройденный, засчитываем и его.
         const completed = get().completedLessonIds;
         const completedSet = new Set(completed);
-        incomingLessons.forEach((lesson) => {
+        normalizedIncoming.forEach((lesson) => {
           const index = lessons.findIndex((item) => item.id === lesson.id);
           if (index === -1) {
             return;
@@ -804,6 +827,45 @@ export const useLessonStore = create<LessonStoreState>()(
         );
         byId.set(lessonId, next);
         const customLessons = [...byId.values()];
+        saveCustomLessons(customLessons);
+        set({ customLessons, lessons: mergeLessons(customLessons) });
+      },
+
+      moveLessonToIndex: (lessonId, targetIndex) => {
+        const state = get();
+        const fromIndex = state.lessons.findIndex((lesson) => lesson.id === lessonId);
+        if (fromIndex === -1) {
+          return;
+        }
+
+        const safeTarget = Number.isFinite(targetIndex) ? Math.trunc(targetIndex) : fromIndex;
+        const clampedTarget = Math.max(
+          0,
+          Math.min(state.lessons.length - 1, safeTarget),
+        );
+        if (fromIndex === clampedTarget) {
+          return;
+        }
+
+        const reordered = [...state.lessons];
+        const [moved] = reordered.splice(fromIndex, 1);
+        if (!moved) {
+          return;
+        }
+        reordered.splice(clampedTarget, 0, moved);
+
+        // Явный order вместо afterLessonId: порядок больше не зависит от того,
+        // в каком порядке мержатся встроенные и пользовательские уроки.
+        const customById = new Map<string, Lesson>(
+          state.customLessons.map((lesson) => [lesson.id, lesson]),
+        );
+        const customLessons = reordered.map((lesson, index) => {
+          const next: Lesson = { ...(customById.get(lesson.id) ?? lesson) };
+          delete next.afterLessonId;
+          next.order = index;
+          return next;
+        });
+
         saveCustomLessons(customLessons);
         set({ customLessons, lessons: mergeLessons(customLessons) });
       },
