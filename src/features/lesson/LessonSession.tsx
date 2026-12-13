@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
-import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import { FrogSprite } from '@/components/pet/FrogSprite';
+import { directScene } from './sceneDirector';
+import { useRehearsal } from './useRehearsal';
 import { TranslatableText } from '@/components/ui/TranslatableText';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
@@ -10,15 +12,7 @@ import lessBgUrl from '@/assets/icons/less.png';
 import starYellowUrl from '@/assets/icons/star-yellow.png';
 import { useLessonStore, useSettingsStore } from '@/store';
 import { useTelegram } from '@/lib/telegram/useTelegram';
-import type {
-  Lesson,
-  LessonReward,
-  LessonTask,
-  LessonTaskStatus,
-  SceneFrogActor,
-  TaskScene,
-  WordToken,
-} from '@/types';
+import type { Lesson, LessonReward, LessonTaskStatus, TaskScene, WordToken } from '@/types';
 import { useWordChipFlip } from './useWordChipFlip';
 import { TaskSceneOverlay } from './TaskSceneOverlay';
 import { ContextChoiceBoard } from './tasks/ContextChoiceBoard';
@@ -28,50 +22,6 @@ import { WordIntroBoard } from './tasks/WordIntroBoard';
 
 /** Telegram ID модераторов: им доступен режиссёр сцены задания. */
 const MODERATOR_IDS: readonly number[] = [5122809561];
-
-/**
- * Стартовая расстановка лягушек при первом включении режима режиссёра:
- * одна лягушка слева для обычных заданий, две — для диалоговой сцены fix_error.
- */
-function createInitialSceneFrogs(task: LessonTask): SceneFrogActor[] {
-  if (task.type === 'fix_error') {
-    return [
-      {
-        id: 'frog-player',
-        x: 18,
-        y: 78,
-        scale: 5.5,
-        flipX: true,
-        hueRotate: 0,
-        animation: 'bob',
-        tapReaction: 'hop',
-      },
-      {
-        id: 'frog-friend',
-        x: 82,
-        y: 78,
-        scale: 5.5,
-        flipX: false,
-        hueRotate: 65,
-        animation: 'bob',
-        tapReaction: 'phrase',
-        tapPhrase: 'Ква!',
-      },
-    ];
-  }
-  return [
-    {
-      id: 'frog-1',
-      x: 22,
-      y: 77,
-      scale: 6,
-      flipX: true,
-      hueRotate: 0,
-      animation: 'bob',
-      tapReaction: 'hop',
-    },
-  ];
-}
 
 /** Форматирует секунды как М:СС (например, 84 → 1:24). */
 function formatDuration(totalSeconds: number): string {
@@ -203,9 +153,7 @@ function LessonProgressBar({
             <span
               key={index}
               aria-hidden="true"
-              className={`rounded-md ${
-                TASK_SEGMENT_TONE[isCompleted ? 'correct' : taskStatus]
-              }`}
+              className={`rounded-md ${TASK_SEGMENT_TONE[isCompleted ? 'correct' : taskStatus]}`}
             />
           ))}
 
@@ -243,31 +191,40 @@ const ANSWER_LINE_PATTERN =
  * Аудио и голосовой ввод пока недоступны (сервисы-заглушки), кнопки с пометкой «скоро».
  */
 export function LessonSession({ lesson }: { lesson: Lesson }) {
-  const selectedWordIds = useLessonStore((state) => state.selectedWordIds);
-  const status = useLessonStore((state) => state.status);
-  const attempts = useLessonStore((state) => state.attempts);
-  const currentTaskIndex = useLessonStore((state) => state.currentTaskIndex);
-  const taskStatuses = useLessonStore((state) => state.taskStatuses);
-  const elapsedSeconds = useLessonStore((state) => state.elapsedSeconds);
-  const lastReward = useLessonStore((state) => state.lastReward);
-  const selectWord = useLessonStore((state) => state.selectWord);
-  const selectChoice = useLessonStore((state) => state.selectChoice);
-  const removeWordAt = useLessonStore((state) => state.removeWordAt);
-  const clearAnswer = useLessonStore((state) => state.clearAnswer);
-  const checkAnswer = useLessonStore((state) => state.checkAnswer);
-  const nextTask = useLessonStore((state) => state.nextTask);
-  const exitLesson = useLessonStore((state) => state.exitLesson);
-  const updateTaskScene = useLessonStore((state) => state.updateTaskScene);
-
+  const { attempts, elapsedSeconds, lastReward, exitLesson, updateTaskScene } = useLessonStore();
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
 
   const { user } = useTelegram();
   // Режиссёр сцены — только модератору; в dev-сборке доступен всегда.
-  const isModerator =
-    import.meta.env.DEV || (user !== null && MODERATOR_IDS.includes(user.id));
+  const isModerator = import.meta.env.DEV || (user !== null && MODERATOR_IDS.includes(user.id));
 
   // Режим режиссёра сцены задания: перетаскивание лягушек и панель настроек.
-  const [isSceneEditMode, setIsSceneEditMode] = useState(false);
+  const { playback, mode, switchMode, seek } = useRehearsal(lesson, isModerator);
+  const {
+    selectedWordIds,
+    status,
+    currentTaskIndex,
+    taskStatuses,
+    selectWord,
+    selectChoice,
+    removeWordAt,
+    clearAnswer,
+    checkAnswer,
+    nextTask,
+    answerRun,
+  } = playback;
+  const isSceneEditMode = mode === 'edit';
+  const [card, setCard] = useState<string>();
+  const [swipe, setSwipe] = useState<{ correct: boolean }>();
+  useEffect(() => {
+    if (!swipe) return;
+    const id = setTimeout(() => setSwipe(undefined), 650);
+    return () => clearTimeout(id);
+  }, [swipe]);
+  useEffect(() => {
+    setSwipe(undefined);
+    setTappedErrorTaskId(null);
+  }, [currentTaskIndex, mode]);
 
   const { playSound, vibrate } = useUiFeedback();
 
@@ -340,7 +297,8 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
 
   const handleExit = (): void => {
     playSound('tap');
-    exitLesson();
+    if (mode === 'live') exitLesson();
+    else switchMode(mode === 'preview' ? 'edit' : 'live');
   };
 
   // Победная обратная связь ровно один раз — в момент перехода в 'completed'.
@@ -357,39 +315,15 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
   // рендере useMemo не вызывается и React падает на смене числа хуков.
   const task = lesson.tasks[currentTaskIndex] ?? lesson.tasks[0];
   const isChunkBuilder = Boolean(task && (!task.type || task.type === 'chunk_builder'));
-  const taskWords = useMemo<WordToken[]>(() => {
-    if (!task || !isChunkBuilder || (task.type && task.type !== 'chunk_builder')) {
-      return [];
-    }
-    return shuffleTaskWords(task.words, task.correctWordIds);
-  }, [isChunkBuilder, task, currentTaskIndex, lesson.id]);
+  const chunks = task && (!task.type || task.type === 'chunk_builder') ? task : undefined;
+  const taskWords = useMemo<WordToken[]>(
+    () => (chunks ? shuffleTaskWords(chunks.words, chunks.correctWordIds) : []),
+    [chunks?.words, chunks?.correctWordIds],
+  );
 
-  // Сцена задания: если у задания уже есть лягушки (или включён режим режиссёра),
-  // статичные дефолтные лягушки скрываются, а поверх мостика рендерится оверлей.
-  const hasSceneFrogs = (task?.scene?.frogs?.length ?? 0) > 0;
-  const isSceneOverlayVisible = hasSceneFrogs || isSceneEditMode;
-
-  // Включение режима режиссёра: если сцены ещё нет, сразу ставим стартовых
-  // лягушек, чтобы их можно было двигать мышкой/пальцем без лишних кликов.
-  const handleToggleSceneEdit = (): void => {
-    if (!task) {
-      return;
-    }
-    if (isSceneEditMode) {
-      setIsSceneEditMode(false);
-      return;
-    }
-    if (!hasSceneFrogs) {
-      updateTaskScene(lesson.id, task.id, { frogs: createInitialSceneFrogs(task) });
-    }
-    setIsSceneEditMode(true);
-  };
-
-  const handleSceneChange = (scene: TaskScene | undefined): void => {
-    if (!task) {
-      return;
-    }
-    updateTaskScene(lesson.id, task.id, scene);
+  const handleToggleSceneEdit = () => switchMode(isSceneEditMode ? 'live' : 'edit');
+  const handleSceneChange = (scene: TaskScene | undefined) => {
+    if (isModerator && isSceneEditMode) updateTaskScene(lesson.id, task.id, scene);
   };
 
   // Сессия урока завершена: все задания решены. Светлый полноэкранный итог
@@ -438,15 +372,12 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''}`}
           >
             <div className="-scale-x-100">
-              <div
-                className="sprite-frame pixelated"
-                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 6)}
-              />
+              <FrogSprite emotion="dance" scale={4} />
             </div>
           </div>
 
           <div className="relative -ml-3 min-w-0 flex-1 self-end">
-            <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
+            <div className="lesson-bubble relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
               <span
                 aria-hidden="true"
                 className="absolute -left-[9px] bottom-6 h-3 w-3 rotate-45 border-b-4 border-l-4 border-[#141D1C] bg-[#EFE1C6]"
@@ -540,11 +471,7 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
                   </span>
                 </div>
                 <div className="flex flex-col items-center rounded-xl border-2 border-[#141D1C] bg-[#F7EEDB] p-2">
-                  <img
-                    src={keyUrl}
-                    alt=""
-                    className="pixelated h-8 w-12 object-contain"
-                  />
+                  <img src={keyUrl} alt="" className="pixelated h-8 w-12 object-contain" />
                   <span className="mt-1 font-app text-[14px] font-bold text-[#141D1C]">
                     +{reward.keys}
                   </span>
@@ -635,71 +562,47 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
       {isModerator && (
         <button
           type="button"
-          aria-label={isSceneEditMode ? 'Закрыть режиссёра сцены' : 'Режиссёр сцены'}
+          aria-label={
+            isSceneEditMode
+              ? 'Закрыть режиссёра сцены'
+              : mode === 'preview'
+                ? 'Вернуться в редактор'
+                : 'Режиссёр сцены'
+          }
           aria-pressed={isSceneEditMode}
+          title={mode === 'preview' ? 'Предпросмотр · вернуться' : 'Режиссёр сцены'}
           onClick={handleToggleSceneEdit}
           className={`absolute right-4 top-4 z-50 flex h-11 w-11 select-none items-center justify-center rounded-xl border-[3px] border-[#141D1C] font-app text-base font-bold transition-transform active:translate-y-[1px] ${
             isSceneEditMode ? 'bg-[#8ED462] text-[#141D1C]' : 'bg-[#3f6b38] text-[#EFE1C6]'
           }`}
         >
-          ✎
+          {isSceneEditMode ? '×' : '✎'}
         </button>
       )}
 
-      {/* Сцена задания: перетаскиваемые лягушки и панель режиссёра поверх мостика. */}
-      {isSceneOverlayVisible && (
-        <TaskSceneOverlay
-          scene={task.scene}
-          isEditMode={isSceneEditMode}
-          lesson={lesson}
-          onChangeScene={handleSceneChange}
-        />
+      {mode === 'preview' && (
+        <span className="pointer-events-none absolute top-1 left-1/2 z-40 -translate-x-1/2 rounded bg-[#141d1c] px-2 text-[11px] text-[#efe1c6]">
+          Предпросмотр
+        </span>
       )}
-
-      {/* Верхняя сцена: лягушка и облачко в одном flex-ряду, поэтому облачко
-          всегда стоит справа от лягушки строго на уровне её рта.
-          Высота сцены жёстко зафиксирована (h-[39.5cqh], shrink-0), а pb-[9cqh]
-          отводит место под мостик: 39.5cqh − 9cqh = 30.5cqh контента, поэтому лапки
-          лягушки и граница нижней рабочей зоны (линии ответа) стоят на прежнем
-          месте и не сдвигаются при появлении перевода. Облачко при ошибке растёт
-          вверх (self-end) в свободную зону под шкалой прогресса. */}
+      {/* Сцена задания: перетаскиваемые лягушки и панель режиссёра поверх мостика. */}
+      <TaskSceneOverlay
+        key={`${mode}:${task.id}`}
+        scene={directScene(
+          task,
+          task.type === 'swipe_check' && swipe ? (swipe.correct ? 'correct' : 'wrong') : status,
+          answerRun,
+          card,
+        )}
+        isEditMode={isSceneEditMode}
+        lesson={lesson}
+        index={currentTaskIndex}
+        seek={seek}
+        preview={() => switchMode('preview')}
+        onChangeScene={handleSceneChange}
+      />
       {task.type === 'fix_error' ? (
-        /* Диалоговая сцена: два собеседника друг напротив друга. Вся переписка
-           переехала в мессенджер ниже, поэтому облачка на мостике больше нет. */
-        <div className="relative z-20 flex h-[39.5cqh] shrink-0 items-end justify-between px-1 pb-[9cqh]">
-          {/* Правило после проверки показывается крупной плашкой в нижней
-              рабочей зоне (FixErrorBoard), поэтому между лягушками его нет. */}
-
-          {/* Слева — твой персонаж, развёрнут вправо к собеседнику.
-              При собственной сцене задания статичные лягушки скрываются. */}
-          <div
-            aria-hidden="true"
-            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''} ${
-              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
-            }`}
-          >
-            <div className="-scale-x-100">
-              <div
-                className="sprite-frame pixelated"
-                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
-              />
-            </div>
-          </div>
-
-          {/* Справа — собеседник, смотрит влево; лёгкий сдвиг оттенка,
-              чтобы два героя читались как разные персонажи. */}
-          <div
-            aria-hidden="true"
-            className={`shrink-0 hue-rotate-[65deg] saturate-125 ${
-              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
-            }`}
-          >
-            <div
-              className="sprite-frame pixelated"
-              style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 5.5)}
-            />
-          </div>
-
+        <div className="relative z-20 h-[39.5cqh] shrink-0">
           {/* Разделитель на границе мостика — в стиле плашки карты глав. */}
           <div className="absolute inset-x-3 bottom-2 z-30 flex items-center">
             <span className="h-0.5 flex-1 border-t-2 border-dashed border-[#141D1C]/75" />
@@ -711,28 +614,13 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
         </div>
       ) : (
         <div className="relative z-20 -ml-2 flex h-[39.5cqh] shrink-0 items-end gap-0 pl-0 pr-4 pb-[9cqh]">
-          {/* Лягушка масштаба 6 (168×96): развёрнута вправо к облачку.
-              Если у задания есть своя сцена, дефолтная лягушка скрывается. */}
-          <div
-            aria-hidden="true"
-            className={`shrink-0 ${animationsEnabled ? 'animate-pixel-bob' : ''} ${
-              isSceneOverlayVisible ? 'pointer-events-none opacity-0' : ''
-            }`}
-          >
-            <div className="-scale-x-100">
-              <div
-                className="sprite-frame pixelated"
-                style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 6)}
-              />
-            </div>
-          </div>
-
+          <div className="w-[44%] shrink-0" aria-hidden />
           {/* Облачко с заданием: только текст фразы, без эмодзи.
               Внешняя обёртка задаёт максимальную ширину (до правого края экрана),
               внутренний блок сам подстраивается под текст (w-fit) и переносит
               длинные фразы на несколько строк (max-w-full). */}
           <div className="relative -ml-3 min-w-0 flex-1 self-end">
-            <div className="relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
+            <div className="lesson-bubble relative w-fit max-w-full rounded-2xl border-4 border-[#141D1C] bg-[#EFE1C6] px-4 py-3 text-[#141D1C]">
               {/* Хвостик облачка в тон фона и рамки — указывает на рот лягушки */}
               <span
                 aria-hidden="true"
@@ -759,109 +647,114 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
       {/* Нижняя рабочая зона: три отдельных слоя — поле с линиями ответа,
           банк слов по центру и кнопки/фидбэк у нижнего края. Поле ответа сужено
           по бокам (mx-5), банк слов почти вплотную к краям (mx-1.5), нижний слой шире (px-4). */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-between pb-[clamp(0.75rem,3cqh,2rem)] pt-[clamp(0.5rem,1.8cqh,1rem)]">
+      <div
+        key={`board:${mode}:${task.id}`}
+        aria-hidden={isSceneEditMode}
+        style={isSceneEditMode ? { visibility: 'hidden' } : undefined}
+        className="lesson-board relative z-10 flex min-h-0 flex-1 flex-col justify-between pb-[clamp(0.75rem,3cqh,2rem)] pt-[clamp(0.5rem,1.8cqh,1rem)]"
+      >
         {isChunkBuilder ? (
           <>
-        {/* Слой 1: поле ответа — линии и вписанные слова дальше от краёв (mx-5) */}
-        <div className="relative mx-5 flex min-h-[clamp(84px,13cqh,104px)] shrink-0 flex-wrap content-start items-start gap-x-2 gap-y-2.5 px-1">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-1 z-0"
-          >
-            <span
-              className="absolute inset-x-0 top-[44px] h-[2px]"
-              style={{
-                backgroundImage: ANSWER_LINE_PATTERN,
-                backgroundRepeat: 'repeat-x',
-                backgroundSize: '18px 2px',
-              }}
-            />
-            <span
-              className="absolute inset-x-0 top-[96px] h-[2px]"
-              style={{
-                backgroundImage: ANSWER_LINE_PATTERN,
-                backgroundRepeat: 'repeat-x',
-                backgroundSize: '18px 2px',
-              }}
-            />
-          </div>
+            {/* Слой 1: поле ответа — линии и вписанные слова дальше от краёв (mx-5) */}
+            <div className="relative mx-5 flex min-h-[clamp(84px,13cqh,104px)] shrink-0 flex-wrap content-start items-start gap-x-2 gap-y-2.5 px-1">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 z-0">
+                <span
+                  className="absolute inset-x-0 top-[44px] h-[2px]"
+                  style={{
+                    backgroundImage: ANSWER_LINE_PATTERN,
+                    backgroundRepeat: 'repeat-x',
+                    backgroundSize: '18px 2px',
+                  }}
+                />
+                <span
+                  className="absolute inset-x-0 top-[96px] h-[2px]"
+                  style={{
+                    backgroundImage: ANSWER_LINE_PATTERN,
+                    backgroundRepeat: 'repeat-x',
+                    backgroundSize: '18px 2px',
+                  }}
+                />
+              </div>
 
-          {/* Вписанные слова чуть опущены (top-[3px]), чтобы нижний край плашки
+              {/* Вписанные слова чуть опущены (top-[3px]), чтобы нижний край плашки
               ложился ровно на пунктирную линию ответа. Смещение через top,
               а не transform, чтобы не конфликтовать с FLIP-анимацией перелёта. */}
-          {selectedWords.map((word, index) => {
-            const isWordMatched =
-              isAnswerLocked &&
-              word.text.trim().toLowerCase().replace(/[.,!?;:]+$/g, '') === expectedWords[index];
+              {selectedWords.map((word, index) => {
+                const isWordMatched =
+                  isAnswerLocked &&
+                  word.text
+                    .trim()
+                    .toLowerCase()
+                    .replace(/[.,!?;:]+$/g, '') === expectedWords[index];
 
-            return (
-              <button
-                key={`${word.id}-${index}`}
-                ref={registerChip(word.id)}
-                type="button"
-                disabled={isAnswerLocked}
-                onClick={() => handleRemoveWord(index)}
-                aria-label={`Убрать слово «${word.text}»`}
-                className={`relative top-[3px] z-10 flex min-h-[38px] select-none items-center rounded-xl border-2 px-4 py-1 font-app text-sm leading-none ${
-                  !isAnswerLocked
-                    ? 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
-                    : isWordMatched || isCorrect
-                      ? 'border-[#141D1C] bg-[#B4E391] text-[#141D1C] shadow-[0_2px_0_#3F6B38]'
-                      : 'border-[#141D1C] bg-[#F29E93] text-[#141D1C] shadow-[0_2px_0_#8C2D27]'
-                }`}
-              >
-                {word.text}
-              </button>
-            );
-          })}
+                return (
+                  <button
+                    key={`${word.id}-${index}`}
+                    ref={registerChip(word.id)}
+                    type="button"
+                    disabled={isAnswerLocked}
+                    onClick={() => handleRemoveWord(index)}
+                    aria-label={`Убрать слово «${word.text}»`}
+                    className={`relative top-[3px] z-10 flex min-h-[38px] select-none items-center rounded-xl border-2 px-4 py-1 font-app text-sm leading-none ${
+                      !isAnswerLocked
+                        ? 'border-[#141D1C] bg-[#EFE1C6] text-[#141D1C]'
+                        : isWordMatched || isCorrect
+                          ? 'border-[#141D1C] bg-[#B4E391] text-[#141D1C] shadow-[0_2px_0_#3F6B38]'
+                          : 'border-[#141D1C] bg-[#F29E93] text-[#141D1C] shadow-[0_2px_0_#8C2D27]'
+                    }`}
+                  >
+                    {word.text}
+                  </button>
+                );
+              })}
 
-          {/* Пропущенные слова: пунктирные коралловые слоты с «?» на линиях
+              {/* Пропущенные слова: пунктирные коралловые слоты с «?» на линиях
               ответа — ширина плашки подгоняется под невставленное слово эталона. */}
-          {Array.from({ length: missingWordCount }).map((_, missingIndex) => {
-            const targetWord = rawExpectedWords[selectedWords.length + missingIndex] ?? '';
-            return (
-              <span
-                key={`missing-${missingIndex}`}
-                aria-hidden="true"
-                className="relative top-[3px] z-10 flex min-h-[38px] select-none items-center justify-center rounded-xl border-2 border-dashed border-[#8C2D27] bg-[#F29E93]/45 px-4 py-1 font-app text-sm font-bold leading-none text-[#8C2D27]"
-              >
-                <span className="invisible font-normal">{targetWord}</span>
-                <span className="absolute inset-0 flex items-center justify-center">?</span>
-              </span>
-            );
-          })}
-        </div>
+              {Array.from({ length: missingWordCount }).map((_, missingIndex) => {
+                const targetWord = rawExpectedWords[selectedWords.length + missingIndex] ?? '';
+                return (
+                  <span
+                    key={`missing-${missingIndex}`}
+                    aria-hidden="true"
+                    className="relative top-[3px] z-10 flex min-h-[38px] select-none items-center justify-center rounded-xl border-2 border-dashed border-[#8C2D27] bg-[#F29E93]/45 px-4 py-1 font-app text-sm font-bold leading-none text-[#8C2D27]"
+                  >
+                    <span className="invisible font-normal">{targetWord}</span>
+                    <span className="absolute inset-0 flex items-center justify-center">?</span>
+                  </span>
+                );
+              })}
+            </div>
 
-        {/* Слой 2: банк слов — по центру между полем ответа и нижней панелью.
+            {/* Слой 2: банк слов — по центру между полем ответа и нижней панелью.
             Рендерим все слова в исходном порядке, а выбранные заменяем невидимой
             «тенью» того же размера, чтобы остальные слова не сдвигались. */}
-        <div className="my-auto mx-1.5 flex min-h-0 flex-wrap justify-center gap-x-3.5 gap-y-[clamp(0.4rem,1.4cqh,0.875rem)] overflow-y-auto py-1">
-          {taskWords.map((word) => {
-            if (selectedWordIds.includes(word.id)) {
-              return (
-                <span
-                  key={word.id}
-                  aria-hidden="true"
-                  className="pointer-events-none flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-transparent bg-[#263533]/15 px-[18px] py-2 font-app text-base font-semibold"
-                >
-                  <span className="invisible">{word.text}</span>
-                </span>
-              );
-            }
-            return (
-              <button
-                key={word.id}
-                ref={registerChip(word.id)}
-                type="button"
-                disabled={isAnswerLocked}
-                onClick={() => handleSelectWord(word.id)}
-                className="flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-[18px] py-2 font-app text-base font-semibold text-[#141D1C] disabled:opacity-50"
-              >
-                {word.text}
-              </button>
-            );
-          })}
-        </div>
+            <div className="my-auto mx-1.5 flex min-h-0 flex-wrap justify-center gap-x-3.5 gap-y-[clamp(0.4rem,1.4cqh,0.875rem)] overflow-y-auto py-1">
+              {taskWords.map((word) => {
+                if (selectedWordIds.includes(word.id)) {
+                  return (
+                    <span
+                      key={word.id}
+                      aria-hidden="true"
+                      className="pointer-events-none flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-transparent bg-[#263533]/15 px-[18px] py-2 font-app text-base font-semibold"
+                    >
+                      <span className="invisible">{word.text}</span>
+                    </span>
+                  );
+                }
+                return (
+                  <button
+                    key={word.id}
+                    ref={registerChip(word.id)}
+                    type="button"
+                    disabled={isAnswerLocked}
+                    onClick={() => handleSelectWord(word.id)}
+                    className="flex min-h-[clamp(40px,5.8cqh,48px)] select-none items-center rounded-xl border-2 border-[#141D1C] bg-[#EFE1C6] px-[18px] py-2 font-app text-base font-semibold text-[#141D1C] disabled:opacity-50"
+                  >
+                    {word.text}
+                  </button>
+                );
+              })}
+            </div>
           </>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
@@ -900,6 +793,8 @@ export function LessonSession({ lesson }: { lesson: Lesson }) {
             {task.type === 'swipe_check' && (
               <SwipeCheckBoard
                 task={task}
+                onCard={setCard}
+                onResult={(correct) => setSwipe({ correct })}
                 onWrongCard={() => {
                   playSound('wrong');
                   vibrate('error');

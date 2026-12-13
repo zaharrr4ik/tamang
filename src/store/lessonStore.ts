@@ -10,11 +10,7 @@ import type {
   LessonTaskStatus,
   TaskScene,
 } from '@/types';
-import {
-  LESSON_CORRECT_MOOD_GAIN,
-  bonusLessons,
-  mainLessons,
-} from '@/data/lessons';
+import { LESSON_CORRECT_MOOD_GAIN, bonusLessons, mainLessons } from '@/data/lessons';
 import { registerLessonDictionary } from '@/data/dictionary';
 import { usePetStore } from './petStore';
 
@@ -65,15 +61,21 @@ function loadCustomLessons(): Lesson[] {
 }
 
 /** Сохраняет пользовательские уроки в localStorage под стабильным ключом. */
-function saveCustomLessons(lessons: Lesson[]): void {
-  if (typeof localStorage === 'undefined') {
-    return;
-  }
+function saveCustomLessons(lessons: Lesson[]): boolean {
   try {
     localStorage.setItem(CUSTOM_LESSONS_STORAGE_KEY, JSON.stringify(lessons));
+    return true;
   } catch {
-    // Квота/приватный режим: молча продолжаем, уроки останутся в памяти сессии.
+    return false;
   }
+}
+
+// Editing a bonus branch must never insert it into the main path.
+function isBonus(lesson: Lesson) {
+  return bonusLessons.some((b) => b.id === lesson.id);
+}
+function mergeBonus(custom: Lesson[]) {
+  return bonusLessons.map((b) => custom.find((c) => c.id === b.id) ?? b);
 }
 
 /** Сортировка по order: уроки с явным order идут первыми по возрастанию. */
@@ -100,7 +102,7 @@ function sortLessonsByOrder(lessons: Lesson[]): Lesson[] {
 function mergeLessons(customLessons: Lesson[]): Lesson[] {
   const byId = new Map<string, Lesson>();
   mainLessons.forEach((lesson) => byId.set(lesson.id, lesson));
-  customLessons.forEach((lesson) => byId.set(lesson.id, lesson));
+  customLessons.filter((l) => !isBonus(l)).forEach((lesson) => byId.set(lesson.id, lesson));
 
   const all = [...byId.values()];
   const anchored: Lesson[] = [];
@@ -154,6 +156,7 @@ export interface LessonStoreState {
   bonusLessons: Lesson[];
   /** Пользовательские уроки, загруженные из JSON (персистятся в localStorage). */
   customLessons: Lesson[];
+  sceneSaveFailed: boolean;
   /** id текущего урока; null — сессия не открыта. */
   currentLessonId: string | null;
   /** Выбранные слова в порядке сборки ответа. */
@@ -230,10 +233,7 @@ export interface LessonStoreState {
    * Обновить размещение урока на карте: горизонтальную координату `mapX`
    * и/или позицию на тропе `afterLessonId` (пустая строка удаляет поле).
    */
-  updateLessonPlacement(
-    lessonId: string,
-    patch: { mapX?: number; afterLessonId?: string },
-  ): void;
+  updateLessonPlacement(lessonId: string, patch: { mapX?: number; afterLessonId?: string }): void;
   /**
    * Сохранить визуальную сцену задания (лягушки-актёры и декорации).
    * Пустая сцена удаляет поле `scene` у задания. Урок попадает в `customLessons`.
@@ -248,7 +248,10 @@ type LessonPersistedState = Pick<
 >;
 
 /** Правильный ли порядок слов выбран ответ. */
-function isAnswerCorrect(selectedWordIds: readonly string[], correctWordIds: readonly string[]): boolean {
+function isAnswerCorrect(
+  selectedWordIds: readonly string[],
+  correctWordIds: readonly string[],
+): boolean {
   if (selectedWordIds.length !== correctWordIds.length) {
     return false;
   }
@@ -266,11 +269,7 @@ export function isTaskAnswerCorrect(task: LessonTask, selectedWordIds: readonly 
   if (task.type === 'swipe_check') {
     return selectedWordIds[0] === task.correctSide;
   }
-  if (
-    task.type === 'word_intro' ||
-    task.type === 'context_choice' ||
-    task.type === 'fix_error'
-  ) {
+  if (task.type === 'word_intro' || task.type === 'context_choice' || task.type === 'fix_error') {
     return selectedWordIds[0] === task.correctOptionId;
   }
   return false;
@@ -383,7 +382,8 @@ export const useLessonStore = create<LessonStoreState>()(
   persist(
     (set, get) => ({
       lessons: mergeLessons(initialCustomLessons),
-      bonusLessons,
+      bonusLessons: mergeBonus(initialCustomLessons),
+      sceneSaveFailed: false,
       customLessons: initialCustomLessons,
       ...IDLE_SESSION,
       completedLessonIds: [],
@@ -414,7 +414,7 @@ export const useLessonStore = create<LessonStoreState>()(
           status: 'assembling',
           attempts: 0,
           answerRun: 0,
-  currentTaskIndex: 0,
+          currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(target),
           isReviewRound: false,
           startedAt: Date.now(),
@@ -605,9 +605,7 @@ export const useLessonStore = create<LessonStoreState>()(
 
           if (passed && previousStatus !== 'passed') {
             const bonusReward =
-              lessonKind === 'coins'
-                ? { xp: 0, coins: 5, keys: 0 }
-                : { xp: 30, coins: 0, keys: 0 };
+              lessonKind === 'coins' ? { xp: 0, coins: 5, keys: 0 } : { xp: 30, coins: 0, keys: 0 };
             const grant = usePetStore.getState().grantLessonRewards(bonusReward);
             lastReward = {
               stars: 0,
@@ -715,7 +713,7 @@ export const useLessonStore = create<LessonStoreState>()(
           status: 'assembling',
           attempts: 0,
           answerRun: 0,
-  currentTaskIndex: 0,
+          currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(next),
           isReviewRound: false,
           startedAt: Date.now(),
@@ -781,7 +779,7 @@ export const useLessonStore = create<LessonStoreState>()(
         normalizedIncoming.forEach((lesson) => byId.set(lesson.id, lesson));
         const customLessons = [...byId.values()];
         const lessons = mergeLessons(customLessons);
-        saveCustomLessons(customLessons);
+        const sceneSaveFailed = !saveCustomLessons(customLessons);
 
         // Вставка урока в середину не должна закрывать уже пройденную тропу:
         // если после импортированного урока есть пройденный, засчитываем и его.
@@ -801,13 +799,24 @@ export const useLessonStore = create<LessonStoreState>()(
         });
         const completedLessonIds = [...completedSet];
 
-        set({ customLessons, lessons, completedLessonIds });
+        set({
+          sceneSaveFailed,
+          bonusLessons: mergeBonus(customLessons),
+          customLessons,
+          lessons,
+          completedLessonIds,
+        });
       },
 
       removeCustomLesson: (lessonId) => {
         const customLessons = get().customLessons.filter((lesson) => lesson.id !== lessonId);
-        saveCustomLessons(customLessons);
-        set({ customLessons, lessons: mergeLessons(customLessons) });
+        const sceneSaveFailed = !saveCustomLessons(customLessons);
+        set({
+          sceneSaveFailed,
+          bonusLessons: mergeBonus(customLessons),
+          customLessons,
+          lessons: mergeLessons(customLessons),
+        });
       },
 
       updateLessonPlacement: (lessonId, patch) => {
@@ -837,15 +846,20 @@ export const useLessonStore = create<LessonStoreState>()(
         );
         byId.set(lessonId, next);
         const customLessons = [...byId.values()];
-        saveCustomLessons(customLessons);
-        set({ customLessons, lessons: mergeLessons(customLessons) });
+        const sceneSaveFailed = !saveCustomLessons(customLessons);
+        set({
+          sceneSaveFailed,
+          bonusLessons: mergeBonus(customLessons),
+          customLessons,
+          lessons: mergeLessons(customLessons),
+        });
       },
 
       updateTaskScene: (lessonId, taskId, scene) => {
         const state = get();
         const current =
           state.customLessons.find((lesson) => lesson.id === lessonId) ??
-          state.lessons.find((lesson) => lesson.id === lessonId);
+          findLessonById(state, lessonId);
         if (!current) {
           return;
         }
@@ -858,10 +872,7 @@ export const useLessonStore = create<LessonStoreState>()(
           isTaskFound = true;
           const nextTask: LessonTask = { ...task };
           // Пустая сцена (без лягушек и декораций) — это отсутствие поля scene.
-          if (
-            !scene ||
-            ((scene.frogs?.length ?? 0) === 0 && (scene.props?.length ?? 0) === 0)
-          ) {
+          if (!scene || ((scene.frogs?.length ?? 0) === 0 && (scene.props?.length ?? 0) === 0)) {
             delete nextTask.scene;
           } else {
             nextTask.scene = scene;
@@ -878,8 +889,13 @@ export const useLessonStore = create<LessonStoreState>()(
         );
         byId.set(lessonId, next);
         const customLessons = [...byId.values()];
-        saveCustomLessons(customLessons);
-        set({ customLessons, lessons: mergeLessons(customLessons) });
+        const sceneSaveFailed = !saveCustomLessons(customLessons);
+        set({
+          sceneSaveFailed,
+          bonusLessons: mergeBonus(customLessons),
+          customLessons,
+          lessons: mergeLessons(customLessons),
+        });
       },
 
       moveLessonToIndex: (lessonId, targetIndex) => {
@@ -890,10 +906,7 @@ export const useLessonStore = create<LessonStoreState>()(
         }
 
         const safeTarget = Number.isFinite(targetIndex) ? Math.trunc(targetIndex) : fromIndex;
-        const clampedTarget = Math.max(
-          0,
-          Math.min(state.lessons.length - 1, safeTarget),
-        );
+        const clampedTarget = Math.max(0, Math.min(state.lessons.length - 1, safeTarget));
         if (fromIndex === clampedTarget) {
           return;
         }
@@ -917,8 +930,14 @@ export const useLessonStore = create<LessonStoreState>()(
           return next;
         });
 
-        saveCustomLessons(customLessons);
-        set({ customLessons, lessons: mergeLessons(customLessons) });
+        customLessons.push(...state.customLessons.filter(isBonus));
+        const sceneSaveFailed = !saveCustomLessons(customLessons);
+        set({
+          sceneSaveFailed,
+          bonusLessons: mergeBonus(customLessons),
+          customLessons,
+          lessons: mergeLessons(customLessons),
+        });
       },
     }),
     {

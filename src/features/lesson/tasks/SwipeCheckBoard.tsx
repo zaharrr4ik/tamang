@@ -6,6 +6,8 @@ interface SwipeCheckBoardProps {
   task: SwipeCheckTask;
   onTap?: () => void;
   /** Неверный ответ: звук ошибки и вибро. */
+  onCard?: (text: string) => void;
+  onResult?: (correct: boolean) => void;
   onWrongCard?: () => void;
   /** Все карточки стопки пройдены верно — задание завершено. */
   onComplete?: () => void;
@@ -40,7 +42,14 @@ function buildDeck(task: SwipeCheckTask): SwipeCardItem[] {
  * место следующей, при неверном — уходит в самый низ стопки. Когда все карты
  * пройдены верно, задание сразу завершается (без экрана результатов).
  */
-export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeCheckBoardProps) {
+export function SwipeCheckBoard({
+  task,
+  onTap,
+  onWrongCard,
+  onComplete,
+  onCard,
+  onResult,
+}: SwipeCheckBoardProps) {
   const [deck, setDeck] = useState<SwipeCardItem[]>(() => buildDeck(task));
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,6 +58,8 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
   const pointerIdRef = useRef<number | null>(null);
   const dragStartedRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => onCard?.(deck[0]?.text ?? ''), [deck, onCard]);
 
   // Новое задание — новая стопка и сброс жеста.
   useEffect(() => {
@@ -76,6 +87,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
     const isCorrect = side === currentCard.correctSide;
 
     onTap?.();
+    onResult?.(isCorrect);
     if (!isCorrect) {
       onWrongCard?.();
     }
@@ -180,10 +192,8 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
     : `translateX(${dragOffset}px) rotate(${rotation}deg)`;
 
   // Боковые плашки выезжают из-за краёв экрана тем сильнее, чем дальше тяга.
-  const leftTabOffset =
-    dragOffset < 0 ? Math.min(24, Math.abs(dragOffset) * 0.35) : null;
-  const rightTabOffset =
-    dragOffset > 0 ? Math.min(24, Math.abs(dragOffset) * 0.35) : null;
+  const leftTabOffset = dragOffset < 0 ? Math.min(24, Math.abs(dragOffset) * 0.35) : null;
+  const rightTabOffset = dragOffset > 0 ? Math.min(24, Math.abs(dragOffset) * 0.35) : null;
 
   // До трёх верхних карт, от глубокой к верхней.
   const stack = deck.slice(0, 3).reverse();
@@ -263,10 +273,7 @@ export function SwipeCheckBoard({ task, onTap, onWrongCard, onComplete }: SwipeC
                       : 'transform 200ms ease-out',
               }}
             >
-              <TranslatableText
-                text={card.text}
-                disabled={isDragging || exitSide !== null}
-              />
+              <TranslatableText text={card.text} disabled={isDragging || exitSide !== null} />
             </div>
           );
         })}

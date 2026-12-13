@@ -75,7 +75,7 @@ export function StageObject({ actor, primary, edit, selected, grid, onPick, save
     setDraft(undefined);
     if (Math.hypot(e.clientX - d.left, e.clientY - d.top) > 2) save({ ...actor, ...next });
   }
-  const loop = motion && !draft ? movement[actor.animation ?? 'none']?.[0] : '';
+  const loop = motion && !draft && !edit ? movement[actor.animation ?? 'none']?.[0] : '';
   return (
     <div
       className="scene-layer"

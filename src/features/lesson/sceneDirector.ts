@@ -19,7 +19,7 @@ const defaults: Record<LessonTaskType, Cue> = {
 const topics: [RegExp, Cue][] = [
   [/кофе|капучино|латте|\b(coffee|espresso|latte|tea)\b/i, ['song', 'hop', 'Бодрит!', 'coffee']],
   [
-    /перекус|завтрак|голод|ед[ауые]|яблок|\b(starving|hungry|breakfast|bite|food|eat|apple|lunch|dinner)\b/i,
+    /перекус|завтрак|голод|(?:^|\s)ед[ауые](?:\s|$)|яблок|\b(starving|hungry|breakfast|bite|food|eat|apple|lunch|dinner)\b/i,
     ['love', 'bob', 'М-м-м!', 'strawberry'],
   ],
   [
@@ -42,7 +42,7 @@ function focus(task: LessonTask, card?: string) {
     case 'context_choice':
       return task.speakerLine;
     case 'fix_error':
-      return task.sentenceWords.join(' ');
+      return task.sentenceWords?.join(' ');
     case 'swipe_check':
       return card ?? task.cards?.[0]?.text ?? task.cardText;
     default:

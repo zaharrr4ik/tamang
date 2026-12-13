@@ -8,8 +8,7 @@
 import type { Lesson } from '@/types';
 
 export type LessonJsonParseResult =
-  | { ok: true; lessons: Lesson[] }
-  | { ok: false; errors: string[] };
+  { ok: true; lessons: Lesson[] } | { ok: false; errors: string[] };
 
 const TASK_TYPES = [
   'word_intro',
@@ -72,6 +71,44 @@ function validateChoiceOptions(
   return ids;
 }
 
+// Optional scene fields never change the contract of legacy, scene-less tasks.
+function validateScene(scene: unknown, label: string, errors: string[]) {
+  if (!isRecord(scene)) {
+    errors.push(`${label}: scene должна быть объектом.`);
+    return;
+  }
+  for (const kind of ['frogs', 'props'] as const) {
+    const list: unknown = scene[kind];
+    if (list == null) continue;
+    if (!Array.isArray(list)) {
+      errors.push(`${label}: scene.${kind} должен быть массивом.`);
+      continue;
+    }
+    const ids = new Set<string>();
+    list.forEach((a: unknown, index) => {
+      const error = `${label}: проверь объект scene.${kind}[${index}]`;
+      if (!isRecord(a) || !isNonEmptyString(a.id) || ids.has(a.id)) {
+        errors.push(`${error}: нужен уникальный id.`);
+        return;
+      }
+      ids.add(a.id);
+      const size = kind === 'frogs' ? a.scale : a.widthPx;
+      if (
+        !Number.isFinite(a.x) ||
+        !Number.isFinite(a.y) ||
+        typeof size !== 'number' ||
+        !Number.isFinite(size) ||
+        size <= 0 ||
+        (kind === 'props' && !isNonEmptyString(a.src)) ||
+        ['phrase', 'tapPhrase', 'label', 'animation', 'emotion', 'tapEmotion'].some(
+          (k) => a[k] != null && typeof a[k] !== 'string',
+        )
+      )
+        errors.push(`${error}: координаты, размеры, текст или src.`);
+    });
+  }
+}
+
 /** Проверяет одно задание и возвращает нормализованную копию (или null при ошибках). */
 function validateTask(
   rawTask: unknown,
@@ -86,6 +123,7 @@ function validateTask(
   const errorCountBefore = errors.length;
   const task: Record<string, unknown> = { ...rawTask };
 
+  if (task.scene != null) validateScene(task.scene, label, errors);
   if (!isNonEmptyString(task.id)) {
     errors.push(`${label}: отсутствует id задания.`);
   }
@@ -292,11 +330,7 @@ function validateDictionary(
 }
 
 /** Проверяет урок целиком и возвращает нормализованную копию (или null). */
-function validateLesson(
-  rawLesson: unknown,
-  label: string,
-  errors: string[],
-): Lesson | null {
+function validateLesson(rawLesson: unknown, label: string, errors: string[]): Lesson | null {
   if (!isRecord(rawLesson)) {
     errors.push(`${label}: урок должен быть объектом.`);
     return null;
@@ -330,11 +364,7 @@ function validateLesson(
   if (rawLesson.xpReward !== undefined && typeof rawLesson.xpReward !== 'number') {
     errors.push(`${lessonLabel}: xpReward должен быть числом.`);
   }
-  if (
-    rawLesson.mode !== undefined &&
-    rawLesson.mode !== 'choice' &&
-    rawLesson.mode !== 'voice'
-  ) {
+  if (rawLesson.mode !== undefined && rawLesson.mode !== 'choice' && rawLesson.mode !== 'voice') {
     errors.push(`${lessonLabel}: mode должен быть 'choice' или 'voice'.`);
   }
   if (rawLesson.order !== undefined && typeof rawLesson.order !== 'number') {
@@ -402,9 +432,7 @@ export function parseLessonsFromJson(rawJson: string): LessonJsonParseResult {
     } else {
       return {
         ok: false,
-        errors: [
-          'Не найден урок: ожидался объект урока, массив уроков или поле lesson/lessons.',
-        ],
+        errors: ['Не найден урок: ожидался объект урока, массив уроков или поле lesson/lessons.'],
       };
     }
   } else {
