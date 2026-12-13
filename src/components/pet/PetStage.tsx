@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -81,14 +74,14 @@ export function PetStage() {
   const [hitCount, setHitCount] = useState(0);
   const [hearts, setHearts] = useState<ReadonlyArray<HeartSpec>>([]);
   const [fx, setFx] = useState<TapFx>({ id: 0, kind: 'none' });
-  const combo = useRef({at:0,count:0});
-  const [sleepy,setSleepy] = useState(false);
-  const happy = usePetStore(s=>s.expression==='happy');
-  useEffect(()=>{
+  const combo = useRef({ at: 0, count: 0 });
+  const [sleepy, setSleepy] = useState(false);
+  const happy = usePetStore((s) => s.expression === 'happy');
+  useEffect(() => {
     setSleepy(false);
-    const id=window.setTimeout(()=>setSleepy(true),45000);
-    return ()=>window.clearTimeout(id);
-  },[hitCount]);
+    const id = window.setTimeout(() => setSleepy(true), 45000);
+    return () => window.clearTimeout(id);
+  }, [hitCount]);
   const heartIdRef = useRef(0);
   const heartTimersRef = useRef<number[]>([]);
   const fxIdRef = useRef(0);
@@ -163,7 +156,8 @@ export function PetStage() {
     }
     const frogCenterPct =
       ((frogRect.left + frogRect.width / 2 - stageRect.left) / stageRect.width) * 100;
-    const count = HEART_MIN_COUNT + Math.floor(Math.random() * (HEART_MAX_COUNT - HEART_MIN_COUNT + 1));
+    const count =
+      HEART_MIN_COUNT + Math.floor(Math.random() * (HEART_MAX_COUNT - HEART_MIN_COUNT + 1));
     const additions: HeartSpec[] = [];
     for (let index = 0; index < count; index += 1) {
       heartIdRef.current += 1;
@@ -174,7 +168,10 @@ export function PetStage() {
         // Сердца всплывают над головой: считаем верх спрайта по его реальному
         // прямоугольнику (базовая линия плавает по глубине, floorHeight мало).
         bottomPx: clamp(
-          stageRect.bottom - frogRect.top - HEART_ABOVE_HEAD_PX + Math.random() * HEART_RISE_JITTER_PX,
+          stageRect.bottom -
+            frogRect.top -
+            HEART_ABOVE_HEAD_PX +
+            Math.random() * HEART_RISE_JITTER_PX,
           8,
           Math.max(8, stageRect.height - 8),
         ),
@@ -192,8 +189,8 @@ export function PetStage() {
 
   /** Короткий тап по лягушке: ласка, счётчик, звук, вибрация и сердца. */
   const handleTap = useCallback((): void => {
-    const now=Date.now();
-    combo.current={at:now,count:now-combo.current.at<900?combo.current.count+1:1};
+    const now = Date.now();
+    combo.current = { at: now, count: now - combo.current.at < 900 ? combo.current.count + 1 : 1 };
     setHitCount((count) => count + 1);
     petClick();
     vibrate('light');
@@ -259,11 +256,7 @@ export function PetStage() {
   }, []);
 
   const fxClass =
-    fx.kind === 'tap'
-      ? 'animate-pixel-pop'
-      : fx.kind === 'land'
-        ? 'animate-hop-squash'
-        : '';
+    fx.kind === 'tap' ? 'animate-pixel-pop' : fx.kind === 'land' ? 'animate-hop-squash' : '';
 
   return (
     <div
@@ -310,8 +303,22 @@ export function PetStage() {
         onKeyDown={handleKeyDown}
         onContextMenu={handleContextMenu}
       >
-        <div key={fx.id} className={`h-full w-full origin-bottom ${fxClass}`}>
-          <FrogSprite sprite={sprite} emotion={happy ? (combo.current.count>=3?'dance':combo.current.count===2?'song':'love') : sleepy?'sleep':'idle'} />
+        <div key={fx.id} className={`origin-bottom ${fxClass}`}>
+          <FrogSprite
+            scale={Math.min(6, Math.max(3, Math.floor((stageSize.height - floorHeight) / 22)))}
+            sprite={sprite}
+            emotion={
+              happy
+                ? combo.current.count >= 3
+                  ? 'dance'
+                  : combo.current.count === 2
+                    ? 'song'
+                    : 'love'
+                : sleepy
+                  ? 'sleep'
+                  : 'idle'
+            }
+          />
         </div>
       </div>
 

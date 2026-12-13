@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { FrogSprite } from '@/components/pet/FrogSprite';
+import { FrogSprite, type FrogSpriteState } from '@/components/pet/FrogSprite';
 import { movement } from '@/components/pet/petSprites';
 import { art } from '@/data/art';
 import { useSettingsStore } from '@/store';
@@ -28,6 +28,7 @@ type Drag = {
 export function StageObject({ actor, primary, edit, selected, grid, onPick, save }: Props) {
   const motion = useSettingsStore((s) => s.animationsEnabled);
   const [tap, setTap] = useState(0);
+  const [pose, setPose] = useState<FrogSpriteState['sheet']>('idle');
   const drag = useRef<Drag>();
   const [draft, setDraft] = useState<{ x: number; y: number }>();
   const { x, y } = draft ?? actor;
@@ -42,6 +43,22 @@ export function StageObject({ actor, primary, edit, selected, grid, onPick, save
     const t = setTimeout(() => setTap(0), reaction === 'phrase' ? 1950 : 1250);
     return () => clearTimeout(t);
   }, [tap, reaction]);
+  useEffect(() => {
+    if (
+      !active ||
+      reaction !== 'hop' ||
+      !motion ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    setPose('jump');
+    const timers = [
+      setTimeout(() => setPose('fall'), 160),
+      setTimeout(() => setPose('land'), 315),
+      setTimeout(() => setPose('idle'), 425),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [active, tap, reaction, motion]);
   function start(e: PointerEvent<HTMLButtonElement>) {
     if (!edit || !e.isPrimary || e.button !== 0) return;
     const rect = e.currentTarget.closest('.scene-canvas')?.getBoundingClientRect();
@@ -133,7 +150,11 @@ export function StageObject({ actor, primary, edit, selected, grid, onPick, save
                 }}
               >
                 <FrogSprite
-                  sprite={{ sheet: 'idle', frame: 1, facing: actor.flipX ? 'right' : 'left' }}
+                  sprite={{
+                    sheet: active && motion && reaction === 'hop' ? pose : 'idle',
+                    frame: 1,
+                    facing: actor.flipX ? 'right' : 'left',
+                  }}
                   scale={actor.scale}
                   outfit={(actor.wearOutfit ?? primary) ? undefined : []}
                   emotion={

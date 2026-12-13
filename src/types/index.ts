@@ -40,7 +40,7 @@ export interface PetState {
   name: string;
   stats: PetStats;
   expression: PetExpression;
-  /** Надетые предметы (задел под переодевание). */
+  /** Надетые предметы (по одному на слот). */
   equippedItemIds: string[];
   ownedItemIds: string[];
   /** Накопленный опыт. */

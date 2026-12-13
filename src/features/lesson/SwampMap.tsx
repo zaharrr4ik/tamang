@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { FROG_IDLE_FRAME, getFrogFrameStyle } from '@/components/pet/petSprites';
+import { FrogSprite } from '@/components/pet/FrogSprite';
 import bookUrl from '@/assets/icons/book.png';
 import chestUrl from '@/assets/icons/chest.png';
 import coinUrl from '@/assets/icons/coin.png';
@@ -1065,13 +1065,9 @@ export function SwampMap() {
                             На увеличенной активной кувшинке сидит выше и покачивается
                             при включённых анимациях. */}
                         <div className="pointer-events-none absolute inset-0 flex -translate-y-6 items-center justify-center">
-                          <div
-                            aria-hidden="true"
-                            className={`sprite-frame pixelated ${
-                              animationsEnabled ? 'animate-pixel-bob' : ''
-                            }`}
-                            style={getFrogFrameStyle('idle', FROG_IDLE_FRAME, 3.5)}
-                          />
+                          <div className={animationsEnabled ? 'animate-pixel-bob' : ''}>
+                            <FrogSprite scale={3.5} />
+                          </div>
                         </div>
                       </>
                     )}

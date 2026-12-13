@@ -53,7 +53,7 @@ export function TaskSceneOverlay({
   const manual = lesson.tasks[index].scene != null;
   const actors: Actor[] = [
     ...(scene.frogs ?? []).map((f) => (manual ? f : { ...f, scale })),
-    ...(scene.props ?? []),
+    ...(scene.props ?? []).map((p) => (manual ? p : { ...p, widthPx: scale * 6 })),
   ];
   const current = actors.find((a) => keyOf(a) === id) ?? actors[0];
   function commit(next: Actor[]) {

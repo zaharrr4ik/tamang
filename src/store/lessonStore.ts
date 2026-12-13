@@ -871,8 +871,8 @@ export const useLessonStore = create<LessonStoreState>()(
           }
           isTaskFound = true;
           const nextTask: LessonTask = { ...task };
-          // Пустая сцена (без лягушек и декораций) — это отсутствие поля scene.
-          if (!scene || ((scene.frogs?.length ?? 0) === 0 && (scene.props?.length ?? 0) === 0)) {
+          // An explicitly empty cast is intentional. Only Reset restores the director.
+          if (!scene) {
             delete nextTask.scene;
           } else {
             nextTask.scene = scene;
