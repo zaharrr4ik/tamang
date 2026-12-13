@@ -56,7 +56,7 @@ export function BottomNav() {
               ].join(' ')}
             >
               <PixelIcon name={NAV_ICONS[tab.id]} className="h-8 w-8" />
-              <span className="font-display text-[13px] leading-none whitespace-nowrap">
+              <span className="font-display text-[clamp(10px,3.1cqw,13px)] leading-none whitespace-nowrap">
                 {tab.title}
               </span>
             </button>

@@ -23,7 +23,7 @@ export interface BottomTabEntry extends BottomTabModule {
  */
 const tabEntries: BottomTabEntry[] = [
   { id: 'menu', title: 'Главная', emoji: '🏠', order: 0, Component: MenuView },
-  { id: 'shop', title: 'Магазин', emoji: '🛍️', order: 1, Component: ShopView },
+  { id: 'shop', title: 'Лавка', emoji: '🛍️', order: 1, Component: ShopView },
   { id: 'wardrobe', title: 'Гардероб', emoji: '👑', order: 2, Component: WardrobeView },
   { id: 'settings', title: 'Настройки', emoji: '⚙️', order: 3, Component: SettingsView },
   { id: 'lesson', title: 'Урок', emoji: '📖', order: 4, inNav: false, Component: LessonView },

@@ -25,7 +25,7 @@ export function MenuView() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 bg-app-panel p-3">
+    <div className="flex menu-panel shrink-0 grow flex-col justify-around gap-2 bg-app-panel p-3">
       <div className="flex items-center gap-2">
         <PixelIcon name="crown" className="h-9 w-9 shrink-0" />
 
@@ -33,7 +33,7 @@ export function MenuView() {
           <span className="font-display text-[14px] uppercase leading-none text-app-panel-text">
             Ранг
           </span>
-          <span className="truncate font-display text-[19px] uppercase leading-none text-app-panel-text">
+          <span className="font-display text-[clamp(14px,4.5cqw,19px)] uppercase leading-none text-app-panel-text">
             {rank}
           </span>
         </div>
@@ -53,10 +53,10 @@ export function MenuView() {
       <PixelButton
         tone="green"
         onClick={handleLesson}
-        className="max-h-[132px] min-h-[72px] w-full flex-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-app-panel-text"
+        className="max-h-[132px] min-h-[58px] w-full flex-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-app-panel-text"
       >
         <PixelIcon name="book" className="h-10 w-10" />
-        <span className="font-display text-[24px] uppercase tracking-wide">На болото</span>
+        <span className="font-display text-[clamp(18px,6cqw,24px)] uppercase tracking-wide">На болото</span>
       </PixelButton>
     </div>
   );

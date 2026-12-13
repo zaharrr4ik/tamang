@@ -138,11 +138,11 @@ export function SettingsView() {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 settings-cards">
       <header className="space-y-1">
         <h2 className="font-display text-xs leading-relaxed text-app-text">Настройки</h2>
         <p className="font-app text-[14px] leading-snug text-app-hint">
-          Настрой приложение под себя.
+          Звук, отклик и данные на этом устройстве.
         </p>
       </header>
 

@@ -1,3 +1,4 @@
+import { findItem, starterIds, tryOn } from '@/data/shopItems';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { PetExpression, PetState, PetStats } from '@/types';
@@ -43,6 +44,7 @@ export interface PetStoreState extends PetState {
   applyStatDelta(delta: Partial<PetStats>): void;
   /** Принудительно задаёт выражение (сбрасывает таймер возврата в idle). */
   setExpression(expression: PetExpression): void;
+  buyItem(id: string): boolean;
   /** Надеть предмет (id не дублируются). */
   equipItem(itemId: string): void;
   /** Снять предмет. */
@@ -64,6 +66,7 @@ type PetPersistedState = Pick<
   | 'name'
   | 'stats'
   | 'equippedItemIds'
+  | 'ownedItemIds'
   | 'totalXp'
   | 'lastInteractionAt'
   | 'coins'
@@ -101,6 +104,7 @@ const DEFAULT_PERSISTED_STATE: PetPersistedState = {
   name: PET_CONFIG.defaultName,
   stats: { ...PET_CONFIG.defaultStats },
   equippedItemIds: [],
+  ownedItemIds: starterIds,
   totalXp: 0,
   lastInteractionAt: null,
   coins: PET_CONFIG.defaultCoins,
@@ -111,7 +115,9 @@ const DEFAULT_PERSISTED_STATE: PetPersistedState = {
 
 /** Безопасно читает стат из старого сохранения. */
 function normalizeStat(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? clampStat(value) : clampStat(fallback);
+  return typeof value === 'number' && Number.isFinite(value)
+    ? clampStat(value)
+    : clampStat(fallback);
 }
 
 /** Безопасно читает неотрицательное целое из старого сохранения. */
@@ -148,7 +154,16 @@ function migratePersistedState(persisted: unknown): PetPersistedState {
       health: normalizeStat(raw.stats?.health, PET_CONFIG.defaultStats.health),
       mood: normalizeStat(raw.stats?.mood, PET_CONFIG.defaultStats.mood),
     },
-    equippedItemIds: savedEquipped,
+    equippedItemIds: savedEquipped.reduce<string[]>(tryOn, []),
+    ownedItemIds: [
+      ...new Set(
+        [
+          ...starterIds,
+          ...savedEquipped,
+          ...(Array.isArray(raw.ownedItemIds) ? raw.ownedItemIds : []),
+        ].filter(findItem),
+      ),
+    ],
     totalXp: normalizeCount(raw.totalXp, DEFAULT_PERSISTED_STATE.totalXp),
     lastInteractionAt:
       typeof raw.lastInteractionAt === 'number' && Number.isFinite(raw.lastInteractionAt)
@@ -199,6 +214,7 @@ export const usePetStore = create<PetStoreState>()(
       stats: { ...PET_CONFIG.defaultStats },
       expression: 'idle',
       equippedItemIds: [],
+      ownedItemIds: starterIds,
       totalXp: 0,
       lastInteractionAt: null,
       coins: PET_CONFIG.defaultCoins,
@@ -278,15 +294,16 @@ export const usePetStore = create<PetStoreState>()(
         set({ expression });
       },
 
-      equipItem: (itemId) => {
-        if (!itemId) {
-          return;
-        }
-        set((state) =>
-          state.equippedItemIds.includes(itemId)
-            ? state
-            : { equippedItemIds: [...state.equippedItemIds, itemId] },
-        );
+      buyItem: (id) => {
+        const item = findItem(id);
+        const { coins, ownedItemIds } = get();
+        if (!item || coins < item.price || ownedItemIds.includes(id)) return false;
+        set({ coins: coins - item.price, ownedItemIds: [...ownedItemIds, id] });
+        return true;
+      },
+      equipItem: (id) => {
+        const { ownedItemIds, equippedItemIds } = get();
+        if (ownedItemIds.includes(id)) set({ equippedItemIds: tryOn(equippedItemIds, id) });
       },
 
       unequipItem: (itemId) => {
@@ -326,6 +343,7 @@ export const usePetStore = create<PetStoreState>()(
           stats: { ...PET_CONFIG.defaultStats },
           expression: 'idle',
           equippedItemIds: [],
+          ownedItemIds: starterIds,
           totalXp: 0,
           lastInteractionAt: null,
           coins: PET_CONFIG.defaultCoins,
@@ -337,12 +355,13 @@ export const usePetStore = create<PetStoreState>()(
     }),
     {
       name: PET_STORE_KEY,
-      version: 3,
+      version: 4,
       migrate: (persisted) => migratePersistedState(persisted),
       partialize: (state): PetPersistedState => ({
         name: state.name,
         stats: state.stats,
         equippedItemIds: state.equippedItemIds,
+        ownedItemIds: state.ownedItemIds,
         totalXp: state.totalXp,
         lastInteractionAt: state.lastInteractionAt,
         coins: state.coins,

@@ -26,7 +26,7 @@ export function PetHud() {
   return (
     <div className="flex h-[42px] items-stretch gap-1.5">
       {/* Уровень: тёмная шкала с зелёной заливкой прогресса и подписью поверх неё. */}
-      <div className="pixel-plate relative min-w-0 flex-[1.6] overflow-hidden bg-app-level-track">
+      <div title={`${totalXp} XP`} className="pixel-plate relative min-w-0 flex-[1.6] overflow-hidden bg-app-level-track">
         <div
           aria-hidden="true"
           className="absolute inset-y-0 left-0 bg-app-level-fill"
@@ -35,7 +35,7 @@ export function PetHud() {
         <span
           className={`relative flex h-full items-center px-2 font-display text-[16px] leading-none ${levelTextClass}`}
         >
-          Ур. {progress.level}
+          Ур. {progress.level} · {progress.percent}%
         </span>
       </div>
 

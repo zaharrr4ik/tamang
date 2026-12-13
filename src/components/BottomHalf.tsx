@@ -24,7 +24,7 @@ export function BottomHalf() {
     >
       {isMenu ? (
         /* Меню: тёмная панель на всю зону, без overflow-y-auto — контент вписывается. */
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-app-panel">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-app-panel">
           <Component />
         </div>
       ) : (

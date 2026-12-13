@@ -41,6 +41,7 @@ export interface PetState {
   expression: PetExpression;
   /** Надетые предметы (задел под переодевание). */
   equippedItemIds: string[];
+  ownedItemIds: string[];
   /** Накопленный опыт. */
   totalXp: number;
   /** Timestamp последнего взаимодействия (мс). */
@@ -330,10 +331,8 @@ export interface ShopItem {
   id: string;
   title: string;
   description: string;
-  emoji: string;
   price: number;
-  category: 'outfit' | 'accessory';
-  /** Выдан игроку изначально. */
+  slot: 'head'|'eyes'|'neck';
   ownedByDefault?: boolean;
 }
 

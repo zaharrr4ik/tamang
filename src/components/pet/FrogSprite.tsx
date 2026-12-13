@@ -1,3 +1,4 @@
+import { PetOutfitSlot } from './PetOutfitSlot';
 import type { CSSProperties } from 'react';
 import { useSettingsStore } from '@/store';
 import { art } from '@/data/art';
@@ -19,11 +20,13 @@ interface FrogSpriteProps {
   sprite?: FrogSpriteState;
   emotion?: Emotion;
   scale?: number;
+  outfit?: string[];
 }
 export function FrogSprite({
   sprite = { sheet: 'idle', frame: 1, facing: 'left' },
   emotion = 'idle',
   scale = FROG_SCALE,
+  outfit,
 }: FrogSpriteProps) {
   const enabled = useSettingsStore((s) => s.animationsEnabled);
   // Movement frames always take precedence, including the two land poses.
@@ -48,6 +51,7 @@ export function FrogSprite({
           style={{ transform: sprite.facing === 'right' ? 'scaleX(-1)' : undefined }}
         >
           <span className={`sprite-frame block ${play ? 'frog-strip' : ''}`} style={style} />
+          <PetOutfitSlot sprite={sprite} scale={scale} outfit={outfit} />
         </span>
       </span>
       {play &&

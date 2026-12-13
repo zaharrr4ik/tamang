@@ -1,110 +1,129 @@
+import { useState } from 'react';
+import { usePetStore, useSettingsStore } from '@/store';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
-import { shopItems } from '@/data/shopItems';
-import { usePetStore } from '@/store';
-import type { ShopItem } from '@/types';
+import { FrogSprite } from '@/components/pet/FrogSprite';
+import { art } from '@/data/art';
+import { shopItems, tryOn } from '@/data/shopItems';
+import './shop.css';
 
-/** Русские подписи категорий товаров. */
-const CATEGORY_LABELS: Record<ShopItem['category'], string> = {
-  outfit: 'Наряд',
-  accessory: 'Аксессуар',
-};
-
-/**
- * Магазин: сетка мок-товаров в пиксельных карточках.
- * Предметы, выданные изначально (ownedByDefault), можно надеть или снять —
- * они сразу видны в слое питомца (PetOutfitSlot). Покупки в каркасе не реализованы,
- * поэтому остальные товары показывают цену и неактивную кнопку «Скоро».
- */
 export function ShopView() {
-  const equippedItemIds = usePetStore((state) => state.equippedItemIds);
-  const equipItem = usePetStore((state) => state.equipItem);
-  const unequipItem = usePetStore((state) => state.unequipItem);
+  return <NightMarket />;
+}
+export function NightMarket({ wardrobe = false }: { wardrobe?: boolean }) {
+  const {
+    coins,
+    ownedItemIds: owned,
+    equippedItemIds: worn,
+    buyItem,
+    equipItem,
+    unequipItem,
+  } = usePetStore();
+  const motion = useSettingsStore((s) => s.animationsEnabled);
   const { playSound, vibrate } = useUiFeedback();
-
-  const handleToggleEquip = (item: ShopItem): void => {
-    if (equippedItemIds.includes(item.id)) {
+  const items = shopItems.filter((i) => !wardrobe || owned.includes(i.id));
+  const [pick, select] = useState<string>();
+  const [reply, say] = useState('');
+  const [sale, setSale] = useState(0);
+  const item = items.find((i) => i.id === pick);
+  const have = item && owned.includes(item.id);
+  const on = item && worn.includes(item.id);
+  const short = item && !have ? item.price - coins : 0;
+  function act() {
+    if (!item) return;
+    if (!have) {
+      if (!buyItem(item.id)) return;
+      say('По лапам! Вещь в гардеробе.');
+      setSale((n) => n + 1);
+      playSound('purchase');
+      vibrate('success');
+      return;
+    }
+    if (on) {
       unequipItem(item.id);
+      select(undefined);
+      say('Спрячу до следующей луны.');
     } else {
       equipItem(item.id);
+      say('Тебе к лицу, ква!');
     }
     playSound('tap');
     vibrate('light');
-  };
-
+  }
   return (
-    <div className="space-y-3">
-      <header className="space-y-1">
-        <h2 className="font-display text-xs leading-relaxed text-app-text">Магазин</h2>
-        <p className="font-app text-[14px] leading-snug text-app-hint">
-          Покупки появятся в следующих версиях. Пока доступны предметы, выданные на старте:
-          надень их — и они появятся рядом с питомцем.
-        </p>
+    <section className={`market ${motion ? 'lit' : ''}`}>
+      <header>
+        <h1>{wardrobe ? 'Гардероб' : 'Лавка у топи'}</h1>
+        <strong>
+          <img className="pixelated" src={art('coin')} alt="Монеты" width="25" />
+          {coins}
+        </strong>
       </header>
-
-      <div className="grid grid-cols-2 gap-3">
-        {shopItems.map((item) => {
-          const isOwned = item.ownedByDefault === true;
-          const isEquipped = equippedItemIds.includes(item.id);
-
-          return (
-            <article
-              key={item.id}
-              className="pixel-frame flex flex-col bg-app-card p-2.5"
-            >
-              <div className="flex items-start justify-between gap-1">
-                <span className="text-3xl leading-none" role="img" aria-label={item.title}>
-                  {item.emoji}
-                </span>
-                {isEquipped && (
-                  <span className="pixel-chip shrink-0 bg-app-accent-soft px-1.5 py-1 font-display text-[12px] leading-none text-app-text">
-                    Надето
-                  </span>
-                )}
-              </div>
-
-              <h3 className="mt-2 font-display text-[13px] leading-relaxed text-app-text">
-                {item.title}
-              </h3>
-              <p className="mt-1 line-clamp-3 font-app text-[14px] leading-snug text-app-hint">
-                {item.description}
-              </p>
-              <p className="mt-1 font-display text-[12px] uppercase leading-relaxed text-app-hint">
-                {CATEGORY_LABELS[item.category]}
-              </p>
-
-              <div className="mt-2 flex-1" />
-
-              {isOwned ? (
-                <button
-                  type="button"
-                  onClick={() => handleToggleEquip(item)}
-                  className={[
-                    'pixel-btn-sm flex min-h-[44px] w-full select-none items-center justify-center px-2',
-                    'font-display text-[12px] uppercase leading-none',
-                    isEquipped
-                      ? 'bg-app-card text-app-text'
-                      : 'bg-app-accent text-app-accent-contrast',
-                  ].join(' ')}
-                >
-                  {isEquipped ? 'Снять' : 'Надеть'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  title="Покупки появятся в следующих версиях"
-                  className="pixel-frame-sm flex min-h-[48px] w-full cursor-not-allowed select-none flex-col items-center justify-center gap-0.5 bg-app-card px-2 py-1 font-app text-[13px] font-semibold leading-tight text-app-hint opacity-70"
-                >
-                  <span>{item.price} 🪙</span>
-                  <span className="font-display text-[13px] uppercase leading-none tracking-wide">
-                    Скоро
-                  </span>
-                </button>
-              )}
-            </article>
-          );
-        })}
+      <div className="counter">
+        <img key={sale} className="vendor pixelated" src={art('merchant')} alt="Жаба-торговец" />
+        <div className="speech" aria-live="polite">
+          {reply ||
+            item?.description ||
+            (wardrobe ? 'Что наденем сегодня?' : 'Примеряй! Монеты беру только за покупку.')}
+        </div>
+        <div className="mirror">
+          <FrogSprite
+            key={`${pick}-${reply}`}
+            scale={4}
+            outfit={item ? tryOn(worn, item.id) : worn}
+            emotion={reply ? (on ? 'love' : 'dance') : item ? 'think' : 'idle'}
+          />
+        </div>
+        <img src={art('lantern')} className="lamp pixelated" alt="" />
       </div>
-    </div>
+      <div className="shelves">
+        {items.map((i) => (
+          <button
+            key={i.id}
+            aria-pressed={pick === i.id}
+            onClick={() => {
+              select(pick === i.id ? undefined : i.id);
+              say('');
+              playSound('tap');
+            }}
+          >
+            <img className="pixelated" alt="" src={art(i.id.slice(5))} />
+            <span>{i.title}</span>
+            <small>
+              {worn.includes(i.id) ? 'Надето' : owned.includes(i.id) ? 'Моё' : `${i.price} мон.`}
+            </small>
+          </button>
+        ))}
+      </div>
+      <footer>
+        {item ? (
+          <>
+            <button
+              onClick={() => {
+                select(undefined);
+                say('');
+              }}
+              className="pixel-btn-sm bg-app-card"
+            >
+              Отмена
+            </button>
+            <button
+              className="pixel-btn-sm grow bg-app-accent disabled:bg-[#F29E93]"
+              onClick={act}
+              disabled={short > 0}
+            >
+              {on
+                ? 'Снять'
+                : have
+                  ? 'Надеть'
+                  : short > 0
+                    ? `Не хватает ${short}`
+                    : `Купить за ${item.price}`}
+            </button>
+          </>
+        ) : (
+          <span>{wardrobe ? `Надето ${worn.length} из 3` : 'Выбери вещь для примерки'}</span>
+        )}
+      </footer>
+    </section>
   );
 }

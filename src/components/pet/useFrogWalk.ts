@@ -352,7 +352,7 @@ export function useFrogWalk({
    *
    * Потолок — верх LCD-сцены, а не линия горизонта пола: питомца можно утащить
    * на всю высоту экрана. Номинальный запас по высоте —
-   * `height - FROG_DISPLAY_HEIGHT - 8` (спрайт целиком влезает в сцену, а верх
+   * `height - FROG_DISPLAY_HEIGHT - 40` (спрайт целиком влезает в сцену, а верх
    * спрайта не заходит выше 8 px от кромки). Базовая линия при этом может быть
    * не у нижней кромки (питомец стоит на полу в глубине), поэтому потолок
    * дополнительно ограничен её положением: иначе при переносе от середины пола
@@ -360,8 +360,8 @@ export function useFrogWalk({
    */
   const getMaxLift = useCallback((): number => {
     const { height } = sizeRef.current;
-    const sceneTopLift = Math.max(0, height - FROG_DISPLAY_HEIGHT - 8);
-    const baselineTopLift = Math.max(0, baselineYRef.current - FROG_DISPLAY_HEIGHT - 8);
+    const sceneTopLift = Math.max(0, height - FROG_DISPLAY_HEIGHT - 40);
+    const baselineTopLift = Math.max(0, baselineYRef.current - FROG_DISPLAY_HEIGHT - 40);
     return Math.min(sceneTopLift, baselineTopLift);
   }, []);
 

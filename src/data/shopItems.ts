@@ -1,51 +1,57 @@
 import type { ShopItem } from '@/types';
 
-/**
- * Мок-товары магазина.
- * Покупка в каркасе не реализована: товары с ownedByDefault уже «выданы» игроку
- * (их можно надеть/снять), остальные показываются с пометкой «скоро».
- */
 export const shopItems: ShopItem[] = [
   {
-    id: 'item-hat',
-    title: 'Шляпа',
-    description: 'Тёплая шляпа для прогулок',
-    emoji: '🎩',
-    price: 30,
-    category: 'outfit',
-    ownedByDefault: true,
-  },
-  {
-    id: 'item-scarf',
-    title: 'Шарф',
-    description: 'Мягкий шарф в полоску',
-    emoji: '🧣',
-    price: 40,
-    category: 'accessory',
-    ownedByDefault: true,
-  },
-  {
-    id: 'item-crown',
-    title: 'Корона',
-    description: 'Королевский вид для особых случаев',
-    emoji: '👑',
-    price: 120,
-    category: 'accessory',
+    id: 'item-mushroom',
+    title: 'Мухомор',
+    description: 'Под дождём не размокает!',
+    price: 35,
+    slot: 'head',
   },
   {
     id: 'item-glasses',
     title: 'Очки',
-    description: 'Серьёзный взгляд на учёбу',
-    emoji: '🕶️',
+    description: 'Вижу даже мелкий шрифт.',
     price: 80,
-    category: 'accessory',
+    slot: 'eyes',
+  },
+  { id: 'item-bow', title: 'Бант', description: 'К балу у старой ивы.', price: 18, slot: 'neck' },
+  {
+    id: 'item-crown',
+    title: 'Корона',
+    description: 'Владыке семи прудов!',
+    price: 120,
+    slot: 'head',
   },
   {
     id: 'item-sweater',
     title: 'Свитер',
-    description: 'Тёплый свитер с узором',
-    emoji: '🧥',
+    description: 'Из мягкого речного мха.',
     price: 90,
-    category: 'outfit',
+    slot: 'neck',
+  },
+  {
+    id: 'item-hat',
+    title: 'Цилиндр',
+    description: 'Тут прячется луна.',
+    price: 30,
+    slot: 'head',
+    ownedByDefault: true,
+  },
+  {
+    id: 'item-scarf',
+    title: 'Шарфик',
+    description: 'На случай тумана.',
+    price: 40,
+    slot: 'neck',
+    ownedByDefault: true,
   },
 ];
+export const starterIds = shopItems.filter((i) => i.ownedByDefault).map((i) => i.id);
+export function findItem(id: string) {
+  return shopItems.find((i) => i.id === id);
+}
+export function tryOn(ids: string[], id: string): string[] {
+  const item = findItem(id);
+  return item ? [...ids.filter((other) => findItem(other)?.slot !== item.slot), id] : ids;
+}
