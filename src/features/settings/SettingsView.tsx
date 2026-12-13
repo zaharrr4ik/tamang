@@ -1,3 +1,4 @@
+import { art } from '@/data/art';
 import { useEffect, useState } from 'react';
 import { useUiFeedback } from '@/components/hooks/useUiFeedback';
 import { useTelegram } from '@/lib/telegram';
@@ -9,7 +10,7 @@ const APP_VERSION = '0.1.0';
 interface ToggleRowProps {
   label: string;
   hint: string;
-  emoji: string;
+  icon: string;
   checked: boolean;
   onChange: () => void;
   /** Учитывать настройку анимаций для плавного переключения. */
@@ -17,7 +18,7 @@ interface ToggleRowProps {
 }
 
 /** Строка-переключатель: одна настройка в виде пиксельного switch. */
-function ToggleRow({ label, hint, emoji, checked, onChange, animated }: ToggleRowProps) {
+function ToggleRow({ label, hint, icon, checked, onChange, animated }: ToggleRowProps) {
   return (
     <button
       type="button"
@@ -30,13 +31,11 @@ function ToggleRow({ label, hint, emoji, checked, onChange, animated }: ToggleRo
         aria-hidden="true"
         className="flex h-8 w-8 shrink-0 items-center justify-center text-xl"
       >
-        {emoji}
+        <img src={art(icon)} className="pixelated h-6 w-6 object-contain" alt="" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-app text-sm font-bold text-app-text">{label}</span>
-        <span className="mt-0.5 block font-app text-[14px] leading-snug text-app-hint">
-          {hint}
-        </span>
+        <span className="mt-0.5 block font-app text-[14px] leading-snug text-app-hint">{hint}</span>
       </span>
       {/* Пиксельный тумблер: ink-рамка, квадратный бегунок, без сглаживания. */}
       <span
@@ -163,7 +162,7 @@ export function SettingsView() {
           <ToggleRow
             label="Звук"
             hint="Короткие сигналы на действия"
-            emoji="🔊"
+            icon="note"
             checked={soundEnabled}
             onChange={handleToggleSound}
             animated={animationsEnabled}
@@ -171,7 +170,7 @@ export function SettingsView() {
           <ToggleRow
             label="Вибрация"
             hint="Тактильный отклик внутри Telegram"
-            emoji="📳"
+            icon="heart"
             checked={hapticsEnabled}
             onChange={handleToggleHaptics}
             animated={animationsEnabled}
@@ -179,7 +178,7 @@ export function SettingsView() {
           <ToggleRow
             label="Анимации"
             hint="Плавные движения питомца и переходы"
-            emoji="✨"
+            icon="spark"
             checked={animationsEnabled}
             onChange={handleToggleAnimations}
             animated={animationsEnabled}
@@ -199,7 +198,8 @@ export function SettingsView() {
           {resetTarget === 'pet' ? (
             <div className="pixel-frame-sm bg-app-card p-2.5">
               <p className="font-app text-xs font-semibold leading-snug text-app-text">
-                Сбросить питомца? Имя, статы и надетые предметы вернутся к началу.
+                Сбросить питомца? Имя, монеты, опыт и характеристики вернутся к началу. Купленные
+                вещи исчезнут.
               </p>
               <div className="mt-2 flex gap-2">
                 <button
@@ -270,8 +270,8 @@ export function SettingsView() {
           Таманг — версия {APP_VERSION}
         </p>
         <p className="mt-2 font-app text-[14px] leading-relaxed text-app-hint">
-          Тамагочи для изучения языков: собирай переводы фраз, получай XP и наряжай питомца.
-          Стек: React 18, TypeScript, Zustand, Tailwind CSS.
+          Тамагочи для изучения языков: собирай переводы фраз, получай XP и наряжай питомца. Стек:
+          React 18, TypeScript, Zustand, Tailwind CSS.
         </p>
         <p className="mt-2 font-app text-[14px] font-semibold text-app-hint">
           {isTelegram ? '✅ Запущено внутри Telegram' : '🌐 Открыто в браузере (вне Telegram)'}

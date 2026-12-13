@@ -5,6 +5,8 @@ import { art } from '@/data/art';
 import {
   emotions,
   FROG_SCALE,
+  FROG_CROP,
+  FROG_SHEETS,
   getFrogFrameStyle,
   type Emotion,
   type FrogSheetName,
@@ -30,7 +32,11 @@ export function FrogSprite({
 }: FrogSpriteProps) {
   const enabled = useSettingsStore((s) => s.animationsEnabled);
   // Movement frames always take precedence, including the two land poses.
-  const active = sprite.sheet === 'idle' ? emotion : 'idle';
+  const active =
+    sprite.sheet === 'idle' && Object.prototype.hasOwnProperty.call(emotions, emotion)
+      ? emotion
+      : 'idle';
+  const sheet = FROG_SHEETS[active];
   const { speed, effect } = emotions[active];
   const play = enabled && speed > 0;
   const frame = getFrogFrameStyle(
@@ -40,7 +46,7 @@ export function FrogSprite({
   );
   const style: CSSProperties & { '--end': string } = {
     ...frame,
-    '--end': `${-274 * scale}px`,
+    '--end': `${-(FROG_CROP.x + sheet.columns * sheet.frameWidth) * scale}px`,
     animationDuration: `${speed}ms`,
   };
   return (
