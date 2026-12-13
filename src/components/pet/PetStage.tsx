@@ -81,6 +81,14 @@ export function PetStage() {
   const [hitCount, setHitCount] = useState(0);
   const [hearts, setHearts] = useState<ReadonlyArray<HeartSpec>>([]);
   const [fx, setFx] = useState<TapFx>({ id: 0, kind: 'none' });
+  const combo = useRef({at:0,count:0});
+  const [sleepy,setSleepy] = useState(false);
+  const happy = usePetStore(s=>s.expression==='happy');
+  useEffect(()=>{
+    setSleepy(false);
+    const id=window.setTimeout(()=>setSleepy(true),45000);
+    return ()=>window.clearTimeout(id);
+  },[hitCount]);
   const heartIdRef = useRef(0);
   const heartTimersRef = useRef<number[]>([]);
   const fxIdRef = useRef(0);
@@ -184,6 +192,8 @@ export function PetStage() {
 
   /** Короткий тап по лягушке: ласка, счётчик, звук, вибрация и сердца. */
   const handleTap = useCallback((): void => {
+    const now=Date.now();
+    combo.current={at:now,count:now-combo.current.at<900?combo.current.count+1:1};
     setHitCount((count) => count + 1);
     petClick();
     vibrate('light');
@@ -301,7 +311,7 @@ export function PetStage() {
         onContextMenu={handleContextMenu}
       >
         <div key={fx.id} className={`h-full w-full origin-bottom ${fxClass}`}>
-          <FrogSprite sprite={sprite} />
+          <FrogSprite sprite={sprite} emotion={happy ? (combo.current.count>=3?'dance':combo.current.count===2?'song':'love') : sleepy?'sleep':'idle'} />
         </div>
       </div>
 

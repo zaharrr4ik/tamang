@@ -1,3 +1,9 @@
+import songSheet from '@/assets/pet/song.png';
+import danceSheet from '@/assets/pet/dance.png';
+import sleepSheet from '@/assets/pet/sleep.png';
+import thinkSheet from '@/assets/pet/think.png';
+import shockSheet from '@/assets/pet/shock.png';
+import loveSheet from '@/assets/pet/love.png';
 import type { CSSProperties } from 'react';
 import idleSheetUrl from '@/assets/pet/idle.png';
 import jumpSheetUrl from '@/assets/pet/jump.png';
@@ -9,7 +15,7 @@ import turnSheetUrl from '@/assets/pet/turn.png';
 export const SPRITE_FRAME_SIZE = 64;
 
 /** Имена спрайт-листов питомца. */
-export type FrogSheetName = 'idle' | 'jump' | 'fall' | 'land' | 'turn';
+export type FrogSheetName = Emotion | 'jump' | 'fall' | 'land' | 'turn';
 
 interface FrogSheet {
   /** URL спрайт-листа (импорт Vite). */
@@ -26,15 +32,16 @@ interface FrogSheet {
   frameCount: number;
 }
 
-/**
- * Спрайт-листы из src/assets/pet (все кадры 64×64):
- *  - idle 128×128: 2×2, 4 кадра (кадр 0 — сдутый живот, кадры 1–3 попиксельно
- *    одинаковы и с надутым животом; анимировать их нельзя — это читается как
- *    быстрое «дыхание», поэтому показываем фиксированный FROG_IDLE_FRAME);
- *  - land 128×64: 2×1, 2 кадра (единственная оставшаяся покадровая анимация);
- *  - jump / fall / turn 64×64: по 1 кадру.
- */
+function strip(url: string): FrogSheet {
+  return { url, frameWidth: 64, frameHeight: 64, columns: 4, rows: 1, frameCount: 4 };
+}
 export const FROG_SHEETS: Record<FrogSheetName, FrogSheet> = {
+  song: strip(songSheet),
+  dance: strip(danceSheet),
+  sleep: strip(sleepSheet),
+  think: strip(thinkSheet),
+  shock: strip(shockSheet),
+  love: strip(loveSheet),
   idle: {
     url: idleSheetUrl,
     frameWidth: SPRITE_FRAME_SIZE,
@@ -137,3 +144,21 @@ export function getFrogFrameStyle(
     backgroundPosition: `-${offsetX}px -${offsetY}px`,
   };
 }
+
+export const emotions = {
+  idle: { title: 'Покой', effect: '', speed: 0 },
+  song: { title: 'Песенка', effect: 'note', speed: 820 },
+  shock: { title: 'Ой!', effect: 'drop', speed: 900 },
+  think: { title: 'Любопытство', effect: 'question', speed: 2100 },
+  love: { title: 'Смущение', effect: 'heart', speed: 1350 },
+  sleep: { title: 'Зевок', effect: 'sleep', speed: 2800 },
+  dance: { title: 'Победа', effect: 'star', speed: 640 },
+} as const;
+export type Emotion = keyof typeof emotions;
+export const movement = {
+  none: ['', 'Без движения'],
+  bob: ['animate-pixel-bob', 'Дыхание'],
+  hop: ['animate-scene-hop', 'Прыжки'],
+  float: ['animate-scene-float', 'Парение'],
+  wiggle: ['animate-scene-wiggle', 'Наклоны'],
+} as const;

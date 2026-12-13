@@ -1,0 +1,67 @@
+.frog,
+.frog-body,
+.frog-facing {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frog-strip {
+    animation: faces steps(4, end) infinite;
+  }
+  .frog-body.dance {
+    animation: jig 640ms steps(4) infinite;
+  }
+  .frog-body.shock {
+    animation: startle 360ms steps(3);
+  }
+  .frog-fx {
+    animation: drift 1.65s steps(9) infinite;
+  }
+}
+.frog-fx {
+  position: absolute;
+  bottom: 70%;
+  opacity: 0;
+}
+@keyframes faces {
+  to {
+    background-position-x: var(--end);
+  }
+}
+@keyframes jig {
+  25% {
+    transform: translate(-4%, -10%);
+  }
+  75% {
+    transform: translate(4%, -10%);
+  }
+}
+@keyframes startle {
+  20%,
+  60% {
+    transform: translate(-4%, -6%);
+  }
+  40%,
+  80% {
+    transform: translate(4%, 0);
+  }
+}
+@keyframes drift {
+  0%,
+  75%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  50% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: translate(20%, -230%);
+  }
+}
