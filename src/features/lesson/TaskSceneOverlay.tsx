@@ -25,6 +25,17 @@ export function TaskSceneOverlay({
 }: Props) {
   const [id, pick] = useState('');
   const [grid, setGrid] = useState(true);
+  // Immutable snapshots share their PNG payload. History is local to the open step.
+  const [history, remember] = useState<(TaskScene | undefined)[]>([]);
+  function change(next: TaskScene | undefined) {
+    remember((previous) => [...previous.slice(-29), lesson.tasks[index].scene]);
+    onChangeScene(next);
+  }
+  function undo() {
+    if (!history.length) return;
+    onChangeScene(history[history.length - 1]);
+    remember((previous) => previous.slice(0, -1));
+  }
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(4);
   useLayoutEffect(() => {
@@ -57,7 +68,7 @@ export function TaskSceneOverlay({
   ];
   const current = actors.find((a) => keyOf(a) === id) ?? actors[0];
   function commit(next: Actor[]) {
-    onChangeScene({
+    change({
       ...scene,
       frogs: next.filter((a): a is SceneFrogActor => 'scale' in a),
       props: next.filter((a): a is ScenePropItem => 'src' in a),
@@ -89,11 +100,12 @@ export function TaskSceneOverlay({
       {edit && (
         <SceneInspector
           {...{ lesson, index, seek, preview, actors, current, add, save, grid, setGrid }}
+          undo={history.length ? undo : undefined}
           pick={(i) => pick(keyOf(actors[i]))}
           remove={() => commit(actors.filter((a) => a !== current))}
           reset={() => {
             pick('');
-            onChangeScene(undefined);
+            change(undefined);
           }}
         />
       )}

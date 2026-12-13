@@ -20,6 +20,7 @@ interface Props {
   pick: (n: number) => void;
   remove: () => void;
   reset: () => void;
+  undo?: () => void;
 }
 const reactions: Record<SceneTapReaction, string> = {
   none: 'Без реакции',
@@ -80,6 +81,7 @@ export function SceneInspector({
   pick,
   remove,
   reset,
+  undo,
 }: Props) {
   const [error, warn] = useState('');
   const [busy, setBusy] = useState(false);
@@ -172,6 +174,9 @@ export function SceneInspector({
           Сетка 5%
         </button>
         <button onClick={() => exportLesson(lesson)}>Скачать JSON</button>
+        <button disabled={!undo} className="disabled:opacity-50" onClick={undo}>
+          Отменить
+        </button>
         <button onClick={reset}>Сброс к авто</button>
         <small>
           {lesson.tasks[index].scene ? 'Ручная' : 'Авто'} · {failed ? 'в памяти' : 'локально'}
