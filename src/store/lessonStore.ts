@@ -171,6 +171,7 @@ export interface LessonStoreState {
   /** Итог прохождения бонусных уроков: passed / failed (персистится). */
   bonusLessonStatus: Record<string, BonusLessonStatus>;
   /** Индекс текущего задания в lesson.tasks. */
+  answerRun: number;
   currentTaskIndex: number;
   /** Статусы всех заданий урока: pending / correct / wrong. */
   taskStatuses: LessonTaskStatus[];
@@ -258,7 +259,7 @@ function isAnswerCorrect(selectedWordIds: readonly string[], correctWordIds: rea
  * Правильный ли ответ на задание с учётом его типа: сборка слов сравнивает
  * последовательность слов, задания-выборы — единственный выбранный вариант.
  */
-function isTaskAnswerCorrect(task: LessonTask, selectedWordIds: readonly string[]): boolean {
+export function isTaskAnswerCorrect(task: LessonTask, selectedWordIds: readonly string[]): boolean {
   if (!task.type || task.type === 'chunk_builder') {
     return isAnswerCorrect(selectedWordIds, task.correctWordIds);
   }
@@ -320,6 +321,7 @@ const IDLE_SESSION = {
   selectedWordIds: [] as string[],
   status: 'idle' as LessonStatus,
   attempts: 0,
+  answerRun: 0,
   currentTaskIndex: 0,
   taskStatuses: [] as LessonTaskStatus[],
   isReviewRound: false,
@@ -411,7 +413,8 @@ export const useLessonStore = create<LessonStoreState>()(
           selectedWordIds: [],
           status: 'assembling',
           attempts: 0,
-          currentTaskIndex: 0,
+          answerRun: 0,
+  currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(target),
           isReviewRound: false,
           startedAt: Date.now(),
@@ -519,12 +522,12 @@ export const useLessonStore = create<LessonStoreState>()(
           if (taskStatuses[state.currentTaskIndex] !== 'correct') {
             taskStatuses[state.currentTaskIndex] = 'wrong';
           }
-          set({ status: 'wrong', attempts, taskStatuses });
+          set({ status: 'wrong', attempts, taskStatuses, answerRun: 0 });
           return false;
         }
 
         taskStatuses[state.currentTaskIndex] = 'correct';
-        set({ status: 'correct', attempts, taskStatuses });
+        set({ status: 'correct', attempts, taskStatuses, answerRun: state.answerRun + 1 });
         return true;
       },
 
@@ -711,7 +714,8 @@ export const useLessonStore = create<LessonStoreState>()(
           selectedWordIds: [],
           status: 'assembling',
           attempts: 0,
-          currentTaskIndex: 0,
+          answerRun: 0,
+  currentTaskIndex: 0,
           taskStatuses: createTaskStatuses(next),
           isReviewRound: false,
           startedAt: Date.now(),

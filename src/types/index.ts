@@ -1,3 +1,4 @@
+import type { Emotion } from '@/components/pet/petSprites';
 /**
  * Контракт типов приложения.
  *
@@ -75,10 +76,13 @@ export interface TaskMedia {
 export type SceneAnimation = 'none' | 'bob' | 'hop' | 'float' | 'wiggle';
 
 /** Реакция лягушки на клик/тап по ней на сцене задания. */
-export type SceneTapReaction = 'none' | 'hop' | 'hearts' | 'phrase';
+export type SceneTapReaction = 'none' | 'hop' | 'hearts' | 'phrase' | 'emotion';
 
 /** Лягушка-актёр сцены задания: позиция и вид задаются режиссёром сцены. */
 export interface SceneFrogActor {
+  emotion?: Emotion;
+  tapEmotion?: Emotion;
+  wearOutfit?: boolean;
   id: string;
   /** Процент от ширины сцены (0..100). */
   x: number;
@@ -97,7 +101,7 @@ export interface SceneFrogActor {
   tapPhrase?: string;
 }
 
-/** PNG-декорация сцены задания (задел под Этап 2). */
+/** PNG-декорация сцены задания. */
 export interface ScenePropItem {
   id: string;
   src: string;
@@ -326,7 +330,7 @@ export interface LessonSession {
   lastReward: LessonReward | null;
 }
 
-/** Товар магазина (мок). */
+/** Товар магазина. */
 export interface ShopItem {
   id: string;
   title: string;
